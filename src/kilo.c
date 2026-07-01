@@ -20,6 +20,31 @@ struct editorConfig {
 
 struct editorConfig E;
 
+int int2str(int num, char* buf) {
+    int base = 100;
+    int a = num/base;
+    num = num%base;
+    base = 10;
+    int b = num/base;
+    num = num%base;
+    int c = num;
+    if (a > 0) {
+        buf[0] = a+48;
+        buf[1] = b+48;
+        buf[2] = c+48;
+        buf[3] = '\0';
+        return 3;
+    }
+    if (b > 0) {
+        buf[0] = b+48;
+        buf[1] = c+48;
+        buf[2] = '\0';
+        return 2;
+    }
+    buf[0] = c+48;
+    buf[1] = '\0';
+    return 1;
+}
 
 /*** terminal ***/
 
@@ -120,26 +145,37 @@ void abFree(struct abuf *ab) {
 
 void editorDrawRows(struct abuf *ab) {
     int y;
-    for (y = 0; y < E.screenrows; y++) {
-        abAppend(ab, "~", 1);
+    for (y = 0; y < E.screenrows-1; y++) {
+        abAppend(ab, "~\r\n", 3);
 
-        if (y < E.screenrows - 1) {
-            abAppend(ab, "\r\n", 2);
-        }
+        // if (y < E.screenrows - 1) {
+        //     abAppend(ab, "\r\n", 2);
+        // }
     }
+    char width[4];
+    char height[4];
+    int w = int2str(E.screencols, width);
+    int h = int2str(E.screenrows, height);
+     
+    abAppend(ab, "-- KILO -- ", 12);
+    abAppend(ab, width, w);
+    abAppend(ab, "x", 1);
+    abAppend(ab, height, h);
 }
+
+
 
 void editorRefreshScreen() {
     struct abuf ab = ABUF_INIT;
 
-    abAppend(&ab, "\x1b[?25l", 6);
+    abAppend(&ab, "\x1b[?25l", 6); // hide cursor
     abAppend(&ab, "\x1b[2J", 4);
     abAppend(&ab, "\x1b[H", 3);
 
     editorDrawRows(&ab);
 
     abAppend(&ab, "\x1b[H", 3);
-    abAppend(&ab, "\x1b[?25h", 6);
+    abAppend(&ab, "\x1b[?25h", 6); // show cursor
 
     write(STDOUT_FILENO, ab.b, ab.len);
     abFree(&ab);
