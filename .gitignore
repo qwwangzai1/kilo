@@ -1,0 +1,10 @@
+kilo
+kilo.exe
+*.exe
+*.o
+*.obj
+*.ilk
+*.pdb
+
+work/
+outputs/
