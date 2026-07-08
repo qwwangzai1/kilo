@@ -1,0 +1,511 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <title>2. 进入原始模式 | 构建你自己的文本编辑器</title>
+    <link href="style.css" rel="stylesheet">
+  </head>
+  <body>
+    <header class="bar">
+      <nav>
+        <a href='01.setup.html'>&larr; 上一页</a>
+        <a href="index.html">目录</a>
+        <a href='03.rawInputAndOutput.html'>下一页 &rarr;</a>
+      </nav>
+    </header>
+    <div id="container">
+      <h1 id="entering-raw-mode">进入原始模式</h1>
+
+<p>让我们尝试从用户读取按键。（你需要添加的行已高亮显示并用箭头标记。）</p>
+
+<div class="diff">
+<div class="diff-header">
+  <div class="step-filename"><a href="https://github.com/snaptoken/kilo-src/blob/read/kilo.c">kilo.c</a></div>
+  <div class="step-number">Step 3</div>
+  <div class="step-name"><a href="https://github.com/snaptoken/kilo-src/tree/read">read</a></div>
+</div><pre class="highlight"><code><ins class="line"><span class="cp">#include &lt;unistd.h&gt;</span></ins><div class="line"></div><div class="line"><span class="kt">int</span> <span class="nf">main</span><span class="p">()</span> <span class="p">{</span></div><ins class="line">  <span class="kt">char</span> <span class="n">c</span><span class="p">;</span></ins><ins class="line">  <span class="k">while</span> <span class="p">(</span><span class="n">read</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">c</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">);</span></ins><div class="line">  <span class="k">return</span> <span class="mi">0</span><span class="p">;</span></div><div class="line"><span class="p">}</span></div></code></pre>
+<div class="diff-footer">
+  <div class="diff-tag-c2">♐&#xFE0E; compiles</div>
+</div>
+</div>
+
+
+<p><code>read()</code> 和 <code>STDIN_FILENO</code> 来自 <code>&lt;unistd.h&gt;</code>。我们要求 <code>read()</code> 从标准输入中读取
+<code>1</code> 个字节到变量 <code>c</code> 中，并一直执行直到没有更多字节可读为止。<code>read()</code> 返回它读取的字节数，
+当到达文件末尾时返回 <code>0</code>。</p>
+
+<p>当你运行 <code>./kilo</code> 时，你的终端会连接到标准输入，因此你的键盘输入会被读入 <code>c</code> 变量。
+然而，默认情况下你的终端以<strong>规范模式</strong>（canonical mode）启动，也称为<strong>熟模式</strong>
+（cooked mode）。在此模式下，键盘输入仅在用户按下 <kbd>Enter</kbd> 时才会发送给程序。
+这对许多程序来说很有用：它让用户能够输入一行文本，使用 <kbd>Backspace</kbd> 修正错误，
+直到输入完全符合他们的期望，最后按下 <kbd>Enter</kbd> 将其发送给程序。但这对于具有更复杂
+用户界面的程序（如文本编辑器）来说效果并不好。我们希望在每个按键按下时立即处理它，
+以便能够立即做出响应。</p>
+
+<p>我们想要的是<strong>原始模式</strong>（raw mode）。不幸的是，并没有一个简单的开关可以让你将终端设置
+为原始模式。原始模式是通过关闭终端中的大量标志位来实现的，我们将在本章中逐步完成。</p>
+
+<p>要退出上述程序，请按 <kbd>Ctrl-D</kbd> 告诉 <code>read()</code> 它已到达文件末尾。
+或者你也可以随时按 <kbd>Ctrl-C</kbd> 来发信号让进程立即终止。</p>
+<h2 id="press-q-to-quit"><a href="#press-q-to-quit">按 <kbd>q</kbd> 退出？</a></h2>
+
+<p>为了演示规范模式的工作原理，我们将让程序在从用户读取到 <kbd>q</kbd> 按键时退出。
+（需要更改的行已高亮显示，并以与需要添加的行相同的方式标记。）</p>
+
+<div class="diff">
+<div class="diff-header">
+  <div class="step-filename"><a href="https://github.com/snaptoken/kilo-src/blob/press-q/kilo.c">kilo.c</a></div>
+  <div class="step-number">Step 4</div>
+  <div class="step-name"><a href="https://github.com/snaptoken/kilo-src/tree/press-q">press-q</a></div>
+</div><pre class="highlight"><code><div class="line"><span class="cp">#include &lt;unistd.h&gt;</span></div><div class="line"></div><div class="line"><span class="kt">int</span> <span class="nf">main</span><span class="p">()</span> <span class="p">{</span></div><div class="line">  <span class="kt">char</span> <span class="n">c</span><span class="p">;</span></div><ins class="line">  <span class="k">while</span> <span class="p">(</span><span class="n">read</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">c</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="o">&amp;&amp;</span> <span class="n">c</span> <span class="o">!=</span> <span class="sc">'q'</span><span class="p">);</span></ins><div class="line">  <span class="k">return</span> <span class="mi">0</span><span class="p">;</span></div><div class="line"><span class="p">}</span></div></code></pre>
+<div class="diff-footer">
+  <div class="diff-tag-c2">♐&#xFE0E; compiles</div>
+</div>
+</div>
+
+
+<p>要退出此程序，你必须输入一行包含 <code>q</code> 的文本，然后按回车键。程序会快速逐字符读取该行
+文本，直到读到 <code>q</code>，此时 <code>while</code> 循环将停止，程序退出。<code>q</code> 之后的任何字符将留在输入
+队列中未被读取，你可能会在程序退出后看到这些输入被送入你的 shell。</p>
+<h2 id="turn-off-echoing"><a href="#turn-off-echoing">关闭回显</a></h2>
+
+<p>我们可以通过以下方式设置终端属性：(1) 使用 <code>tcgetattr()</code> 将当前属性读入一个结构体，
+(2) 手动修改该结构体，(3) 将修改后的结构体传递给 <code>tcsetattr()</code> 以写回新的终端属性。
+让我们尝试用这种方式关闭 <code>ECHO</code> 功能。</p>
+
+<div class="diff">
+<div class="diff-header">
+  <div class="step-filename"><a href="https://github.com/snaptoken/kilo-src/blob/echo/kilo.c">kilo.c</a></div>
+  <div class="step-number">Step 5</div>
+  <div class="step-name"><a href="https://github.com/snaptoken/kilo-src/tree/echo">echo</a></div>
+</div><pre class="highlight"><code><ins class="line"><span class="cp">#include &lt;termios.h&gt;</span></ins><div class="line"><span class="cp">#include &lt;unistd.h&gt;</span></div><div class="line"></div><ins class="line"><span class="kt">void</span> <span class="nf">enableRawMode</span><span class="p">()</span> <span class="p">{</span></ins><ins class="line">  <span class="k">struct</span> <span class="n">termios</span> <span class="n">raw</span><span class="p">;</span></ins><ins class="line"></ins><ins class="line">  <span class="n">tcgetattr</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">raw</span><span class="p">);</span></ins><ins class="line"></ins><ins class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_lflag</span> <span class="o">&amp;=</span> <span class="o">~</span><span class="p">(</span><span class="n">ECHO</span><span class="p">);</span></ins><ins class="line"></ins><ins class="line">  <span class="n">tcsetattr</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="n">TCSAFLUSH</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">raw</span><span class="p">);</span></ins><ins class="line"><span class="p">}</span></ins><div class="line"></div><div class="line"><span class="kt">int</span> <span class="nf">main</span><span class="p">()</span> <span class="p">{</span></div><ins class="line">  <span class="n">enableRawMode</span><span class="p">();</span></ins><div class="line"></div><div class="line">  <span class="kt">char</span> <span class="n">c</span><span class="p">;</span></div><div class="line">  <span class="k">while</span> <span class="p">(</span><span class="n">read</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">c</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="o">&amp;&amp;</span> <span class="n">c</span> <span class="o">!=</span> <span class="sc">'q'</span><span class="p">);</span></div><div class="line">  <span class="k">return</span> <span class="mi">0</span><span class="p">;</span></div><div class="line"><span class="p">}</span></div></code></pre>
+<div class="diff-footer">
+  <div class="diff-tag-c2">♐&#xFE0E; compiles</div>
+</div>
+</div>
+
+
+<p><code>struct termios</code>、<code>tcgetattr()</code>、<code>tcsetattr()</code>、<code>ECHO</code> 和 <code>TCSAFLUSH</code> 都来自
+<code>&lt;termios.h&gt;</code>。</p>
+
+<p><code>ECHO</code> 功能会使你键入的每个按键都被打印到终端上，这样你就能看到你正在输入的内容。
+这在规范模式中很有用，但当我们在原始模式中试图仔细渲染用户界面时，它确实会造成干扰。
+所以我们将其关闭。这个程序的功能与上一步相同，只是它不打印你正在输入的内容。如果你曾经
+在终端中输入过密码（例如使用 <code>sudo</code> 时），你可能对这种模式很熟悉。</p>
+
+<p>程序退出后，根据你的 shell 不同，你可能会发现终端仍然不回显你输入的内容。别担心，
+它仍然会监听你输入的内容。只需按 <kbd>Ctrl-C</kbd> 开始一行新的 shell 输入，然后输入
+<code>reset</code> 并按 <kbd>Enter</kbd>。这在大多数情况下会将你的终端重置回正常状态。如果不行，
+你总是可以重新启动你的终端模拟器。我们将在下一步中彻底解决这个问题。</p>
+
+<p>终端属性可以通过 <code>tcgetattr()</code> 读入一个 <code>termios</code> 结构体。修改之后，你可以使用
+<code>tcsetattr()</code> 将它们应用到终端。<code>TCSAFLUSH</code> 参数指定何时应用更改：在这种情况下，
+它会等待所有待处理的输出写入终端，并丢弃任何尚未被读取的输入。</p>
+
+<p><code>c_lflag</code> 字段是用于&ldquo;本地标志&rdquo;（local flags）的。macOS 的 <code>&lt;termios.h&gt;</code> 中的注释将其
+描述为&ldquo;其他状态的堆放场&rdquo;。所以也许应该把它理解为&ldquo;杂项标志&rdquo;。其他标志字段有
+<code>c_iflag</code>（输入标志）、<code>c_oflag</code>（输出标志）和 <code>c_cflag</code>（控制标志），所有这些我们都
+必须修改才能启用原始模式。</p>
+
+<p><code>ECHO</code> 是一个<a href="https://en.wikipedia.org/wiki/Bit_field">位标志</a>（bitflag），在二进制中
+定义为 <code>00000000000000000000000000001000</code>。我们对该值使用按位取反运算符（<code>~</code>）得到
+<code>11111111111111111111111111110111</code>。然后我们将此值与标志字段进行按位与（AND）运算，
+这会强制标志字段中的第四位变为 <code>0</code>，同时使其他每一位保持其当前值。像这样翻转位在
+C 语言中很常见。</p>
+<h2 id="disable-raw-mode-at-exit"><a href="#disable-raw-mode-at-exit">在退出时禁用原始模式</a></h2>
+
+<p>让我们对用户友好一些，在我们的程序退出时恢复其终端的原始属性。我们将保存一份原始状态的
+<code>termios</code> 结构体副本，并在程序退出时使用 <code>tcsetattr()</code> 将其应用到终端。</p>
+
+<div class="diff">
+<div class="diff-header">
+  <div class="step-filename"><a href="https://github.com/snaptoken/kilo-src/blob/atexit/kilo.c">kilo.c</a></div>
+  <div class="step-number">Step 6</div>
+  <div class="step-name"><a href="https://github.com/snaptoken/kilo-src/tree/atexit">atexit</a></div>
+</div><pre class="highlight"><code><ins class="line"><span class="cp">#include &lt;stdlib.h&gt;</span></ins><div class="line"><span class="cp">#include &lt;termios.h&gt;</span></div><div class="line"><span class="cp">#include &lt;unistd.h&gt;</span></div><div class="line"></div><ins class="line"><span class="k">struct</span> <span class="n">termios</span> <span class="n">orig_termios</span><span class="p">;</span></ins><ins class="line"></ins><ins class="line"><span class="kt">void</span> <span class="nf">disableRawMode</span><span class="p">()</span> <span class="p">{</span></ins><ins class="line">  <span class="n">tcsetattr</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="n">TCSAFLUSH</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">orig_termios</span><span class="p">);</span></ins><ins class="line"><span class="p">}</span></ins><div class="line"></div><div class="line"><span class="kt">void</span> <span class="nf">enableRawMode</span><span class="p">()</span> <span class="p">{</span></div><ins class="line">  <span class="n">tcgetattr</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">orig_termios</span><span class="p">);</span></ins><ins class="line">  <span class="n">atexit</span><span class="p">(</span><span class="n">disableRawMode</span><span class="p">);</span></ins><div class="line"></div><ins class="line">  <span class="k">struct</span> <span class="n">termios</span> <span class="n">raw</span> <span class="o">=</span> <span class="n">orig_termios</span><span class="p">;</span></ins><div class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_lflag</span> <span class="o">&amp;=</span> <span class="o">~</span><span class="p">(</span><span class="n">ECHO</span><span class="p">);</span></div><div class="line"></div><div class="line">  <span class="n">tcsetattr</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="n">TCSAFLUSH</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">raw</span><span class="p">);</span></div><div class="line"><span class="p">}</span></div><div class="line"></div><div class="line folded"><span class="kt">int</span> <span class="nf">main</span><span class="p">()</span> <span class="p">{</span> &hellip; <span class="p">}</span></div></code></pre>
+<div class="diff-footer">
+  <div class="diff-tag-c2">♐&#xFE0E; compiles</div>
+</div>
+</div>
+
+
+<p><code>atexit()</code> 来自 <code>&lt;stdlib.h&gt;</code>。我们使用它来注册我们的 <code>disableRawMode()</code> 函数，
+使其在程序退出时自动被调用，无论是通过从 <code>main()</code> 返回，还是通过调用 <code>exit()</code> 函数。
+这样我们可以确保在程序退出时将终端属性恢复到我们找到它们时的状态。</p>
+
+<p>我们将原始终端属性存储在一个全局变量 <code>orig_termios</code> 中。我们将 <code>orig_termios</code> 结构体
+赋值给 <code>raw</code> 结构体，以便在开始进行修改之前制作一份它的副本。</p>
+
+<p>你可能会注意到，程序退出后，剩余的输入不再被送入你的 shell。这是因为程序退出时传递给
+<code>tcsetattr()</code> 的 <code>TCSAFLUSH</code> 选项。如前所述，它在将更改应用到终端之前会丢弃任何未读取
+的输入。（注意：出于某种原因，这在 Cygwin 中不会发生，但一旦我们开始逐字节读取输入，
+这就不重要了。）</p>
+<h2 id="turn-off-canonical-mode"><a href="#turn-off-canonical-mode">关闭规范模式</a></h2>
+
+<p>有一个 <code>ICANON</code> 标志允许我们关闭规范模式。这意味着我们终于能够逐字节读取输入，
+而不是逐行读取。</p>
+
+<div class="diff">
+<div class="diff-header">
+  <div class="step-filename"><a href="https://github.com/snaptoken/kilo-src/blob/icanon/kilo.c">kilo.c</a></div>
+  <div class="step-number">Step 7</div>
+  <div class="step-name"><a href="https://github.com/snaptoken/kilo-src/tree/icanon">icanon</a></div>
+</div><pre class="highlight"><code><div class="line"><span class="cp">#include &lt;stdlib.h&gt;</span></div><div class="line"><span class="cp">#include &lt;termios.h&gt;</span></div><div class="line"><span class="cp">#include &lt;unistd.h&gt;</span></div><div class="line"></div><div class="line"><span class="k">struct</span> <span class="n">termios</span> <span class="n">orig_termios</span><span class="p">;</span></div><div class="line"></div><div class="line folded"><span class="kt">void</span> <span class="nf">disableRawMode</span><span class="p">()</span> <span class="p">{</span> &hellip; <span class="p">}</span></div><div class="line"></div><div class="line"><span class="kt">void</span> <span class="nf">enableRawMode</span><span class="p">()</span> <span class="p">{</span></div><div class="line">  <span class="n">tcgetattr</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">orig_termios</span><span class="p">);</span></div><div class="line">  <span class="n">atexit</span><span class="p">(</span><span class="n">disableRawMode</span><span class="p">);</span></div><div class="line"></div><div class="line">  <span class="k">struct</span> <span class="n">termios</span> <span class="n">raw</span> <span class="o">=</span> <span class="n">orig_termios</span><span class="p">;</span></div><ins class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_lflag</span> <span class="o">&amp;=</span> <span class="o">~</span><span class="p">(</span><span class="n">ECHO</span> <span class="o">|</span> <span class="n">ICANON</span><span class="p">);</span></ins><div class="line"></div><div class="line">  <span class="n">tcsetattr</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="n">TCSAFLUSH</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">raw</span><span class="p">);</span></div><div class="line"><span class="p">}</span></div><div class="line"></div><div class="line folded"><span class="kt">int</span> <span class="nf">main</span><span class="p">()</span> <span class="p">{</span> &hellip; <span class="p">}</span></div></code></pre>
+<div class="diff-footer">
+  <div class="diff-tag-c2">♐&#xFE0E; compiles</div>
+</div>
+</div>
+
+
+<p><code>ICANON</code> 来自 <code>&lt;termios.h&gt;</code>。输入标志（<code>c_iflag</code> 字段中的标志）通常以 <code>I</code> 开头，
+就像 <code>ICANON</code> 那样。然而，<code>ICANON</code> 并不是输入标志，它是 <code>c_lflag</code> 字段中的一个
+&ldquo;本地&rdquo;标志。所以这容易让人困惑。</p>
+
+<p>现在程序会在你按下 <kbd>q</kbd> 时立即退出。</p>
+<h2 id="display-keypresses"><a href="#display-keypresses">显示按键</a></h2>
+
+<p>为了更好地理解原始模式下的输入是如何工作的，让我们打印出我们 <code>read()</code> 到的每个字节。
+我们将打印每个字符的数字 ASCII 值，以及如果它是可打印字符的话，打印它所代表的字符。</p>
+
+<div class="diff">
+<div class="diff-header">
+  <div class="step-filename"><a href="https://github.com/snaptoken/kilo-src/blob/keypresses/kilo.c">kilo.c</a></div>
+  <div class="step-number">Step 8</div>
+  <div class="step-name"><a href="https://github.com/snaptoken/kilo-src/tree/keypresses">keypresses</a></div>
+</div><pre class="highlight"><code><ins class="line"><span class="cp">#include &lt;ctype.h&gt;</span></ins><ins class="line"><span class="cp">#include &lt;stdio.h&gt;</span></ins><div class="line"><span class="cp">#include &lt;stdlib.h&gt;</span></div><div class="line"><span class="cp">#include &lt;termios.h&gt;</span></div><div class="line"><span class="cp">#include &lt;unistd.h&gt;</span></div><div class="line"></div><div class="line"><span class="k">struct</span> <span class="n">termios</span> <span class="n">orig_termios</span><span class="p">;</span></div><div class="line"></div><div class="line folded"><span class="kt">void</span> <span class="nf">disableRawMode</span><span class="p">()</span> <span class="p">{</span> &hellip; <span class="p">}</span></div><div class="line"></div><div class="line folded"><span class="kt">void</span> <span class="nf">enableRawMode</span><span class="p">()</span> <span class="p">{</span> &hellip; <span class="p">}</span></div><div class="line"></div><div class="line"><span class="kt">int</span> <span class="nf">main</span><span class="p">()</span> <span class="p">{</span></div><div class="line">  <span class="n">enableRawMode</span><span class="p">();</span></div><div class="line"></div><div class="line">  <span class="kt">char</span> <span class="n">c</span><span class="p">;</span></div><ins class="line">  <span class="k">while</span> <span class="p">(</span><span class="n">read</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">c</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="o">&amp;&amp;</span> <span class="n">c</span> <span class="o">!=</span> <span class="sc">'q'</span><span class="p">)</span> <span class="p">{</span></ins><ins class="line">    <span class="k">if</span> <span class="p">(</span><span class="n">iscntrl</span><span class="p">(</span><span class="n">c</span><span class="p">))</span> <span class="p">{</span></ins><ins class="line">      <span class="n">printf</span><span class="p">(</span><span class="s">"%d</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">c</span><span class="p">);</span></ins><ins class="line">    <span class="p">}</span> <span class="k">else</span> <span class="p">{</span></ins><ins class="line">      <span class="n">printf</span><span class="p">(</span><span class="s">"%d ('%c')</span><span class="se">\n</span><span class="s">"</span><span class="p">,</span> <span class="n">c</span><span class="p">,</span> <span class="n">c</span><span class="p">);</span></ins><ins class="line">    <span class="p">}</span></ins><ins class="line">  <span class="p">}</span></ins><div class="line"></div><div class="line">  <span class="k">return</span> <span class="mi">0</span><span class="p">;</span></div><div class="line"><span class="p">}</span></div></code></pre>
+<div class="diff-footer">
+  <div class="diff-tag-c2">♐&#xFE0E; compiles</div>
+</div>
+</div>
+
+
+<p><code>iscntrl()</code> 来自 <code>&lt;ctype.h&gt;</code>，<code>printf()</code> 来自 <code>&lt;stdio.h&gt;</code>。</p>
+
+<p><code>iscntrl()</code> 测试一个字符是否是控制字符。控制字符是我们不想打印到屏幕上的不可打印字符。
+ASCII 码 0&ndash;31 都是控制字符，127 也是控制字符。ASCII 码 32&ndash;126 都是可打印的。
+（查看 <a href="http://asciitable.com">ASCII 表</a>以了解所有字符。）</p>
+
+<p><code>printf()</code> 可以打印一个字节的多种表示形式。<code>%d</code> 告诉它将字节格式化为十进制数字
+（即其 ASCII 码），<code>%c</code> 告诉它直接将字节作为字符写出。</p>
+
+<p>这是一个非常有用的程序。它向我们展示了各种按键如何转换为我们读取的字节。大多数普通按键
+直接转换为其所代表的字符。但是尝试看看当你按下方向键、<kbd>Escape</kbd>、
+<kbd>Page Up</kbd>、<kbd>Page Down</kbd>、<kbd>Home</kbd>、<kbd>End</kbd>、
+<kbd>Backspace</kbd>、<kbd>Delete</kbd> 或 <kbd>Enter</kbd> 时会发生什么。
+尝试使用 <kbd>Ctrl</kbd> 组合键，如 <kbd>Ctrl-A</kbd>、<kbd>Ctrl-B</kbd> 等。</p>
+
+<p>你会注意到一些有趣的事情：</p>
+
+<ul>
+<li>方向键、<kbd>Page Up</kbd>、<kbd>Page Down</kbd>、<kbd>Home</kbd> 和
+<kbd>End</kbd> 都会向终端输入 3 或 4 个字节：<code>27</code>、<code>'['</code>，然后是一个或两个其他字符。
+这被称为<em>转义序列</em>（escape sequence）。所有转义序列都以一个 <code>27</code> 字节开头。
+按下 <kbd>Escape</kbd> 会发送一个单独的 <code>27</code> 字节作为输入。</li>
+<li><kbd>Backspace</kbd> 是字节 <code>127</code>。<kbd>Delete</kbd> 是一个 4 字节的转义序列。</li>
+<li><kbd>Enter</kbd> 是字节 <code>10</code>，即换行符，也称为 <code>'\n'</code>。</li>
+<li><kbd>Ctrl-A</kbd> 是 <code>1</code>，<kbd>Ctrl-B</kbd> 是 <code>2</code>，<kbd>Ctrl-C</kbd> 是&hellip;
+哦，那会终止程序，没错。但那些确实有效的 <kbd>Ctrl</kbd> 组合键似乎将字母 A&ndash;Z
+映射到了编码 1&ndash;26。</li>
+</ul>
+
+<p>顺便说一下，如果你不小心按了 <kbd>Ctrl-S</kbd>，你可能会发现你的程序似乎卡住了。
+你所做的是要求你的程序<a href="https://en.wikipedia.org/wiki/Software_flow_control">停止向你发送输出</a>。
+按 <kbd>Ctrl-Q</kbd> 让它恢复向你发送输出。</p>
+
+<p>另外，如果你按 <kbd>Ctrl-Z</kbd>（或可能是 <kbd>Ctrl-Y</kbd>），你的程序将被挂起到后台。
+运行 <code>fg</code> 命令将其带回前台。（在你这样做之后它可能立即退出，因为 <code>read()</code> 返回
+<code>-1</code> 表示发生了错误。这在 macOS 上会发生，而 Linux 似乎能够正确地恢复 <code>read()</code> 调用。）</p>
+<h2 id="turn-off-ctrl-c-and-ctrl-z-signals"><a href="#turn-off-ctrl-c-and-ctrl-z-signals">关闭 <kbd>Ctrl-C</kbd> 和 <kbd>Ctrl-Z</kbd> 信号</a></h2>
+
+<p>默认情况下，<kbd>Ctrl-C</kbd> 会向当前进程发送一个 <code>SIGINT</code> 信号使其终止，
+而 <kbd>Ctrl-Z</kbd> 会向当前进程发送一个 <code>SIGTSTP</code> 信号使其挂起。让我们关闭这两种信号
+的发送。</p>
+
+<div class="diff">
+<div class="diff-header">
+  <div class="step-filename"><a href="https://github.com/snaptoken/kilo-src/blob/isig/kilo.c">kilo.c</a></div>
+  <div class="step-number">Step 9</div>
+  <div class="step-name"><a href="https://github.com/snaptoken/kilo-src/tree/isig">isig</a></div>
+</div><pre class="highlight"><code><div class="line"><span class="cp">#include &lt;ctype.h&gt;</span></div><div class="line"><span class="cp">#include &lt;stdio.h&gt;</span></div><div class="line"><span class="cp">#include &lt;stdlib.h&gt;</span></div><div class="line"><span class="cp">#include &lt;termios.h&gt;</span></div><div class="line"><span class="cp">#include &lt;unistd.h&gt;</span></div><div class="line"></div><div class="line"><span class="k">struct</span> <span class="n">termios</span> <span class="n">orig_termios</span><span class="p">;</span></div><div class="line"></div><div class="line folded"><span class="kt">void</span> <span class="nf">disableRawMode</span><span class="p">()</span> <span class="p">{</span> &hellip; <span class="p">}</span></div><div class="line"></div><div class="line"><span class="kt">void</span> <span class="nf">enableRawMode</span><span class="p">()</span> <span class="p">{</span></div><div class="line">  <span class="n">tcgetattr</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">orig_termios</span><span class="p">);</span></div><div class="line">  <span class="n">atexit</span><span class="p">(</span><span class="n">disableRawMode</span><span class="p">);</span></div><div class="line"></div><div class="line">  <span class="k">struct</span> <span class="n">termios</span> <span class="n">raw</span> <span class="o">=</span> <span class="n">orig_termios</span><span class="p">;</span></div><ins class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_lflag</span> <span class="o">&amp;=</span> <span class="o">~</span><span class="p">(</span><span class="n">ECHO</span> <span class="o">|</span> <span class="n">ICANON</span> <span class="o">|</span> <span class="n">ISIG</span><span class="p">);</span></ins><div class="line"></div><div class="line">  <span class="n">tcsetattr</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="n">TCSAFLUSH</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">raw</span><span class="p">);</span></div><div class="line"><span class="p">}</span></div><div class="line"></div><div class="line folded"><span class="kt">int</span> <span class="nf">main</span><span class="p">()</span> <span class="p">{</span> &hellip; <span class="p">}</span></div></code></pre>
+<div class="diff-footer">
+  <div class="diff-tag-c2">♐&#xFE0E; compiles</div>
+</div>
+</div>
+
+
+<p><code>ISIG</code> 来自 <code>&lt;termios.h&gt;</code>。像 <code>ICANON</code> 一样，它以 <code>I</code> 开头但不是输入标志。</p>
+
+<p>现在 <kbd>Ctrl-C</kbd> 可以被读取为 <code>3</code> 字节，<kbd>Ctrl-Z</kbd> 可以被读取为
+<code>26</code> 字节。</p>
+
+<p>这也禁用了 macOS 上的 <kbd>Ctrl-Y</kbd>，它类似于 <kbd>Ctrl-Z</kbd>，但会等待程序
+读取输入后才将其挂起。</p>
+<h2 id="disable-ctrl-s-and-ctrl-q"><a href="#disable-ctrl-s-and-ctrl-q">禁用 <kbd>Ctrl-S</kbd> 和 <kbd>Ctrl-Q</kbd></a></h2>
+
+<p>默认情况下，<kbd>Ctrl-S</kbd> 和 <kbd>Ctrl-Q</kbd> 用于
+<a href="https://en.wikipedia.org/wiki/Software_flow_control">软件流控制</a>。
+<kbd>Ctrl-S</kbd> 会停止向终端传输数据，直到你按下 <kbd>Ctrl-Q</kbd>。这起源于你可能
+想要暂停数据传输以让打印机等设备赶上进度的时代。让我们直接关闭这个功能。</p>
+
+<div class="diff">
+<div class="diff-header">
+  <div class="step-filename"><a href="https://github.com/snaptoken/kilo-src/blob/ixon/kilo.c">kilo.c</a></div>
+  <div class="step-number">Step 10</div>
+  <div class="step-name"><a href="https://github.com/snaptoken/kilo-src/tree/ixon">ixon</a></div>
+</div><pre class="highlight"><code><div class="line"><span class="cp">#include &lt;ctype.h&gt;</span></div><div class="line"><span class="cp">#include &lt;stdio.h&gt;</span></div><div class="line"><span class="cp">#include &lt;stdlib.h&gt;</span></div><div class="line"><span class="cp">#include &lt;termios.h&gt;</span></div><div class="line"><span class="cp">#include &lt;unistd.h&gt;</span></div><div class="line"></div><div class="line"><span class="k">struct</span> <span class="n">termios</span> <span class="n">orig_termios</span><span class="p">;</span></div><div class="line"></div><div class="line folded"><span class="kt">void</span> <span class="nf">disableRawMode</span><span class="p">()</span> <span class="p">{</span> &hellip; <span class="p">}</span></div><div class="line"></div><div class="line"><span class="kt">void</span> <span class="nf">enableRawMode</span><span class="p">()</span> <span class="p">{</span></div><div class="line">  <span class="n">tcgetattr</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">orig_termios</span><span class="p">);</span></div><div class="line">  <span class="n">atexit</span><span class="p">(</span><span class="n">disableRawMode</span><span class="p">);</span></div><div class="line"></div><div class="line">  <span class="k">struct</span> <span class="n">termios</span> <span class="n">raw</span> <span class="o">=</span> <span class="n">orig_termios</span><span class="p">;</span></div><ins class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_iflag</span> <span class="o">&amp;=</span> <span class="o">~</span><span class="p">(</span><span class="n">IXON</span><span class="p">);</span></ins><div class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_lflag</span> <span class="o">&amp;=</span> <span class="o">~</span><span class="p">(</span><span class="n">ECHO</span> <span class="o">|</span> <span class="n">ICANON</span> <span class="o">|</span> <span class="n">ISIG</span><span class="p">);</span></div><div class="line"></div><div class="line">  <span class="n">tcsetattr</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="n">TCSAFLUSH</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">raw</span><span class="p">);</span></div><div class="line"><span class="p">}</span></div><div class="line"></div><div class="line folded"><span class="kt">int</span> <span class="nf">main</span><span class="p">()</span> <span class="p">{</span> &hellip; <span class="p">}</span></div></code></pre>
+<div class="diff-footer">
+  <div class="diff-tag-c2">♐&#xFE0E; compiles</div>
+</div>
+</div>
+
+
+<p><code>IXON</code> 来自 <code>&lt;termios.h&gt;</code>。<code>I</code> 代表&ldquo;输入标志&rdquo;（它确实是，不像我们之前看到的那
+些 <code>I</code> 标志），<code>XON</code> 来自 <kbd>Ctrl-S</kbd> 和 <kbd>Ctrl-Q</kbd> 产生的两个控制字符的
+名称：<code>XOFF</code> 用于暂停传输，<code>XON</code> 用于恢复传输。</p>
+
+<p>现在 <kbd>Ctrl-S</kbd> 可以被读取为 <code>19</code> 字节，<kbd>Ctrl-Q</kbd> 可以被读取为
+<code>17</code> 字节。</p>
+<h2 id="disable-ctrl-v"><a href="#disable-ctrl-v">禁用 <kbd>Ctrl-V</kbd></a></h2>
+
+<p>在某些系统上，当你输入 <kbd>Ctrl-V</kbd> 时，终端会等待你输入另一个字符，然后原样发送
+那个字符。例如，在我们禁用 <kbd>Ctrl-C</kbd> 之前，你可能能够通过输入
+<kbd>Ctrl-V</kbd> 然后 <kbd>Ctrl-C</kbd> 来输入一个 <code>3</code> 字节。我们可以使用 <code>IEXTEN</code>
+标志关闭此功能。</p>
+
+<p>关闭 <code>IEXTEN</code> 还可以修复 macOS 中的 <kbd>Ctrl-O</kbd>，否则其终端驱动程序会设置为丢弃
+该控制字符。</p>
+
+<div class="diff">
+<div class="diff-header">
+  <div class="step-filename"><a href="https://github.com/snaptoken/kilo-src/blob/iexten/kilo.c">kilo.c</a></div>
+  <div class="step-number">Step 11</div>
+  <div class="step-name"><a href="https://github.com/snaptoken/kilo-src/tree/iexten">iexten</a></div>
+</div><pre class="highlight"><code><div class="line"><span class="cp">#include &lt;ctype.h&gt;</span></div><div class="line"><span class="cp">#include &lt;stdio.h&gt;</span></div><div class="line"><span class="cp">#include &lt;stdlib.h&gt;</span></div><div class="line"><span class="cp">#include &lt;termios.h&gt;</span></div><div class="line"><span class="cp">#include &lt;unistd.h&gt;</span></div><div class="line"></div><div class="line"><span class="k">struct</span> <span class="n">termios</span> <span class="n">orig_termios</span><span class="p">;</span></div><div class="line"></div><div class="line folded"><span class="kt">void</span> <span class="nf">disableRawMode</span><span class="p">()</span> <span class="p">{</span> &hellip; <span class="p">}</span></div><div class="line"></div><div class="line"><span class="kt">void</span> <span class="nf">enableRawMode</span><span class="p">()</span> <span class="p">{</span></div><div class="line">  <span class="n">tcgetattr</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">orig_termios</span><span class="p">);</span></div><div class="line">  <span class="n">atexit</span><span class="p">(</span><span class="n">disableRawMode</span><span class="p">);</span></div><div class="line"></div><div class="line">  <span class="k">struct</span> <span class="n">termios</span> <span class="n">raw</span> <span class="o">=</span> <span class="n">orig_termios</span><span class="p">;</span></div><div class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_iflag</span> <span class="o">&amp;=</span> <span class="o">~</span><span class="p">(</span><span class="n">IXON</span><span class="p">);</span></div><ins class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_lflag</span> <span class="o">&amp;=</span> <span class="o">~</span><span class="p">(</span><span class="n">ECHO</span> <span class="o">|</span> <span class="n">ICANON</span> <span class="o">|</span> <span class="n">IEXTEN</span> <span class="o">|</span> <span class="n">ISIG</span><span class="p">);</span></ins><div class="line"></div><div class="line">  <span class="n">tcsetattr</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="n">TCSAFLUSH</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">raw</span><span class="p">);</span></div><div class="line"><span class="p">}</span></div><div class="line"></div><div class="line folded"><span class="kt">int</span> <span class="nf">main</span><span class="p">()</span> <span class="p">{</span> &hellip; <span class="p">}</span></div></code></pre>
+<div class="diff-footer">
+  <div class="diff-tag-c2">♐&#xFE0E; compiles</div>
+</div>
+</div>
+
+
+<p><code>IEXTEN</code> 来自 <code>&lt;termios.h&gt;</code>。它是另一个以 <code>I</code> 开头但属于 <code>c_lflag</code> 字段的标志。</p>
+
+<p><kbd>Ctrl-V</kbd> 现在可以被读取为 <code>22</code> 字节，<kbd>Ctrl-O</kbd> 可以被读取为
+<code>15</code> 字节。</p>
+<h2 id="fix-ctrl-m"><a href="#fix-ctrl-m">修复 <kbd>Ctrl-M</kbd></a></h2>
+
+<p>如果你现在运行程序，并在按住 <kbd>Ctrl</kbd> 的同时遍历整个字母表，你应该会看到除了
+<kbd>M</kbd> 之外的所有字母。<kbd>Ctrl-M</kbd> 很奇怪：它被读取为 <code>10</code>，而我们期望它被读取为
+<code>13</code>，因为它是字母表中的第 13 个字母，而 <kbd>Ctrl-J</kbd> 已经产生了 <code>10</code>。
+还有什么会产生 <code>10</code>？<kbd>Enter</kbd> 键会产生。</p>
+
+<p>原来，终端会友好地将用户输入的任何回车符（<code>13</code>，<code>'\r'</code>）转换为换行符（<code>10</code>，
+<code>'\n'</code>）。让我们关闭这个功能。</p>
+
+<div class="diff">
+<div class="diff-header">
+  <div class="step-filename"><a href="https://github.com/snaptoken/kilo-src/blob/icrnl/kilo.c">kilo.c</a></div>
+  <div class="step-number">Step 12</div>
+  <div class="step-name"><a href="https://github.com/snaptoken/kilo-src/tree/icrnl">icrnl</a></div>
+</div><pre class="highlight"><code><div class="line"><span class="cp">#include &lt;ctype.h&gt;</span></div><div class="line"><span class="cp">#include &lt;stdio.h&gt;</span></div><div class="line"><span class="cp">#include &lt;stdlib.h&gt;</span></div><div class="line"><span class="cp">#include &lt;termios.h&gt;</span></div><div class="line"><span class="cp">#include &lt;unistd.h&gt;</span></div><div class="line"></div><div class="line"><span class="k">struct</span> <span class="n">termios</span> <span class="n">orig_termios</span><span class="p">;</span></div><div class="line"></div><div class="line folded"><span class="kt">void</span> <span class="nf">disableRawMode</span><span class="p">()</span> <span class="p">{</span> &hellip; <span class="p">}</span></div><div class="line"></div><div class="line"><span class="kt">void</span> <span class="nf">enableRawMode</span><span class="p">()</span> <span class="p">{</span></div><div class="line">  <span class="n">tcgetattr</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">orig_termios</span><span class="p">);</span></div><div class="line">  <span class="n">atexit</span><span class="p">(</span><span class="n">disableRawMode</span><span class="p">);</span></div><div class="line"></div><div class="line">  <span class="k">struct</span> <span class="n">termios</span> <span class="n">raw</span> <span class="o">=</span> <span class="n">orig_termios</span><span class="p">;</span></div><ins class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_iflag</span> <span class="o">&amp;=</span> <span class="o">~</span><span class="p">(</span><span class="n">ICRNL</span> <span class="o">|</span> <span class="n">IXON</span><span class="p">);</span></ins><div class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_lflag</span> <span class="o">&amp;=</span> <span class="o">~</span><span class="p">(</span><span class="n">ECHO</span> <span class="o">|</span> <span class="n">ICANON</span> <span class="o">|</span> <span class="n">IEXTEN</span> <span class="o">|</span> <span class="n">ISIG</span><span class="p">);</span></div><div class="line"></div><div class="line">  <span class="n">tcsetattr</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="n">TCSAFLUSH</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">raw</span><span class="p">);</span></div><div class="line"><span class="p">}</span></div><div class="line"></div><div class="line folded"><span class="kt">int</span> <span class="nf">main</span><span class="p">()</span> <span class="p">{</span> &hellip; <span class="p">}</span></div></code></pre>
+<div class="diff-footer">
+  <div class="diff-tag-c2">♐&#xFE0E; compiles</div>
+</div>
+</div>
+
+
+<p><code>ICRNL</code> 来自 <code>&lt;termios.h&gt;</code>。<code>I</code> 代表&ldquo;输入标志&rdquo;，<code>CR</code> 代表&ldquo;回车&rdquo;（carriage return），
+<code>NL</code> 代表&ldquo;换行&rdquo;（new line）。</p>
+
+<p>现在 <kbd>Ctrl-M</kbd> 被读取为 <code>13</code>（回车），<kbd>Enter</kbd> 键也被读取为 <code>13</code>。</p>
+<h2 id="turn-off-all-output-processing"><a href="#turn-off-all-output-processing">关闭所有输出处理</a></h2>
+
+<p>原来，终端在输出端也做了类似的转换。它将我们打印的每个换行符（<code>"\n"</code>）转换为一个回车
+后跟一个换行符（<code>"\r\n"</code>）。终端需要这两个字符来开始新的一行文本。回车将光标移回当前
+行的开头，换行将光标向下移动一行，必要时滚动屏幕。（这两个不同的操作起源于打字机和
+<a href="https://en.wikipedia.org/wiki/Teleprinter">电传打字机</a>的时代。）</p>
+
+<p>我们将通过关闭 <code>OPOST</code> 标志来关闭所有输出处理功能。在实践中，<code>"\n"</code> 到 <code>"\r\n"</code> 的转换
+可能是默认开启的唯一输出处理功能。</p>
+
+<div class="diff">
+<div class="diff-header">
+  <div class="step-filename"><a href="https://github.com/snaptoken/kilo-src/blob/opost/kilo.c">kilo.c</a></div>
+  <div class="step-number">Step 13</div>
+  <div class="step-name"><a href="https://github.com/snaptoken/kilo-src/tree/opost">opost</a></div>
+</div><pre class="highlight"><code><div class="line"><span class="cp">#include &lt;ctype.h&gt;</span></div><div class="line"><span class="cp">#include &lt;stdio.h&gt;</span></div><div class="line"><span class="cp">#include &lt;stdlib.h&gt;</span></div><div class="line"><span class="cp">#include &lt;termios.h&gt;</span></div><div class="line"><span class="cp">#include &lt;unistd.h&gt;</span></div><div class="line"></div><div class="line"><span class="k">struct</span> <span class="n">termios</span> <span class="n">orig_termios</span><span class="p">;</span></div><div class="line"></div><div class="line folded"><span class="kt">void</span> <span class="nf">disableRawMode</span><span class="p">()</span> <span class="p">{</span> &hellip; <span class="p">}</span></div><div class="line"></div><div class="line"><span class="kt">void</span> <span class="nf">enableRawMode</span><span class="p">()</span> <span class="p">{</span></div><div class="line">  <span class="n">tcgetattr</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">orig_termios</span><span class="p">);</span></div><div class="line">  <span class="n">atexit</span><span class="p">(</span><span class="n">disableRawMode</span><span class="p">);</span></div><div class="line"></div><div class="line">  <span class="k">struct</span> <span class="n">termios</span> <span class="n">raw</span> <span class="o">=</span> <span class="n">orig_termios</span><span class="p">;</span></div><div class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_iflag</span> <span class="o">&amp;=</span> <span class="o">~</span><span class="p">(</span><span class="n">ICRNL</span> <span class="o">|</span> <span class="n">IXON</span><span class="p">);</span></div><ins class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_oflag</span> <span class="o">&amp;=</span> <span class="o">~</span><span class="p">(</span><span class="n">OPOST</span><span class="p">);</span></ins><div class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_lflag</span> <span class="o">&amp;=</span> <span class="o">~</span><span class="p">(</span><span class="n">ECHO</span> <span class="o">|</span> <span class="n">ICANON</span> <span class="o">|</span> <span class="n">IEXTEN</span> <span class="o">|</span> <span class="n">ISIG</span><span class="p">);</span></div><div class="line"></div><div class="line">  <span class="n">tcsetattr</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="n">TCSAFLUSH</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">raw</span><span class="p">);</span></div><div class="line"><span class="p">}</span></div><div class="line"></div><div class="line folded"><span class="kt">int</span> <span class="nf">main</span><span class="p">()</span> <span class="p">{</span> &hellip; <span class="p">}</span></div></code></pre>
+<div class="diff-footer">
+  <div class="diff-tag-c2">♐&#xFE0E; compiles</div>
+</div>
+</div>
+
+
+<p><code>OPOST</code> 来自 <code>&lt;termios.h&gt;</code>。<code>O</code> 表示它是一个输出标志，我猜 <code>POST</code> 代表&ldquo;输出的后处理&rdquo;
+（post-processing of output）。</p>
+
+<p>如果你现在运行程序，你会看到我们正在打印的换行符只会将光标向下移动，而不会移到屏幕
+左侧。为了修复这个问题，让我们在我们的 <code>printf()</code> 语句中添加回车符。</p>
+
+<div class="diff">
+<div class="diff-header">
+  <div class="step-filename"><a href="https://github.com/snaptoken/kilo-src/blob/carriage-returns/kilo.c">kilo.c</a></div>
+  <div class="step-number">Step 14</div>
+  <div class="step-name"><a href="https://github.com/snaptoken/kilo-src/tree/carriage-returns">carriage-returns</a></div>
+</div><pre class="highlight"><code><div class="line"><span class="cp">#include &lt;ctype.h&gt;</span></div><div class="line"><span class="cp">#include &lt;stdio.h&gt;</span></div><div class="line"><span class="cp">#include &lt;stdlib.h&gt;</span></div><div class="line"><span class="cp">#include &lt;termios.h&gt;</span></div><div class="line"><span class="cp">#include &lt;unistd.h&gt;</span></div><div class="line"></div><div class="line"><span class="k">struct</span> <span class="n">termios</span> <span class="n">orig_termios</span><span class="p">;</span></div><div class="line"></div><div class="line folded"><span class="kt">void</span> <span class="nf">disableRawMode</span><span class="p">()</span> <span class="p">{</span> &hellip; <span class="p">}</span></div><div class="line"></div><div class="line folded"><span class="kt">void</span> <span class="nf">enableRawMode</span><span class="p">()</span> <span class="p">{</span> &hellip; <span class="p">}</span></div><div class="line"></div><div class="line"><span class="kt">int</span> <span class="nf">main</span><span class="p">()</span> <span class="p">{</span></div><div class="line">  <span class="n">enableRawMode</span><span class="p">();</span></div><div class="line"></div><div class="line">  <span class="kt">char</span> <span class="n">c</span><span class="p">;</span></div><div class="line">  <span class="k">while</span> <span class="p">(</span><span class="n">read</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">c</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="o">&amp;&amp;</span> <span class="n">c</span> <span class="o">!=</span> <span class="sc">'q'</span><span class="p">)</span> <span class="p">{</span></div><div class="line">    <span class="k">if</span> <span class="p">(</span><span class="n">iscntrl</span><span class="p">(</span><span class="n">c</span><span class="p">))</span> <span class="p">{</span></div><ins class="line">      <span class="n">printf</span><span class="p">(</span><span class="s">"%d</span><span class="se">\r\n</span><span class="s">"</span><span class="p">,</span> <span class="n">c</span><span class="p">);</span></ins><div class="line">    <span class="p">}</span> <span class="k">else</span> <span class="p">{</span></div><ins class="line">      <span class="n">printf</span><span class="p">(</span><span class="s">"%d ('%c')</span><span class="se">\r\n</span><span class="s">"</span><span class="p">,</span> <span class="n">c</span><span class="p">,</span> <span class="n">c</span><span class="p">);</span></ins><div class="line">    <span class="p">}</span></div><div class="line">  <span class="p">}</span></div><div class="line"></div><div class="line">  <span class="k">return</span> <span class="mi">0</span><span class="p">;</span></div><div class="line"><span class="p">}</span></div></code></pre>
+<div class="diff-footer">
+  <div class="diff-tag-c2">♐&#xFE0E; compiles</div>
+</div>
+</div>
+
+
+<p>从现在开始，每当我们想要开始新的一行时，都必须写出完整的 <code>"\r\n"</code>。</p>
+<h2 id="miscellaneous-flags"><a href="#miscellaneous-flags">杂项标志</a></h2>
+
+<p>让我们再关闭几个标志。</p>
+
+<div class="diff">
+<div class="diff-header">
+  <div class="step-filename"><a href="https://github.com/snaptoken/kilo-src/blob/misc-flags/kilo.c">kilo.c</a></div>
+  <div class="step-number">Step 15</div>
+  <div class="step-name"><a href="https://github.com/snaptoken/kilo-src/tree/misc-flags">misc-flags</a></div>
+</div><pre class="highlight"><code><div class="line"><span class="cp">#include &lt;ctype.h&gt;</span></div><div class="line"><span class="cp">#include &lt;stdio.h&gt;</span></div><div class="line"><span class="cp">#include &lt;stdlib.h&gt;</span></div><div class="line"><span class="cp">#include &lt;termios.h&gt;</span></div><div class="line"><span class="cp">#include &lt;unistd.h&gt;</span></div><div class="line"></div><div class="line"><span class="k">struct</span> <span class="n">termios</span> <span class="n">orig_termios</span><span class="p">;</span></div><div class="line"></div><div class="line folded"><span class="kt">void</span> <span class="nf">disableRawMode</span><span class="p">()</span> <span class="p">{</span> &hellip; <span class="p">}</span></div><div class="line"></div><div class="line"><span class="kt">void</span> <span class="nf">enableRawMode</span><span class="p">()</span> <span class="p">{</span></div><div class="line">  <span class="n">tcgetattr</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">orig_termios</span><span class="p">);</span></div><div class="line">  <span class="n">atexit</span><span class="p">(</span><span class="n">disableRawMode</span><span class="p">);</span></div><div class="line"></div><div class="line">  <span class="k">struct</span> <span class="n">termios</span> <span class="n">raw</span> <span class="o">=</span> <span class="n">orig_termios</span><span class="p">;</span></div><ins class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_iflag</span> <span class="o">&amp;=</span> <span class="o">~</span><span class="p">(</span><span class="n">BRKINT</span> <span class="o">|</span> <span class="n">ICRNL</span> <span class="o">|</span> <span class="n">INPCK</span> <span class="o">|</span> <span class="n">ISTRIP</span> <span class="o">|</span> <span class="n">IXON</span><span class="p">);</span></ins><div class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_oflag</span> <span class="o">&amp;=</span> <span class="o">~</span><span class="p">(</span><span class="n">OPOST</span><span class="p">);</span></div><ins class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_cflag</span> <span class="o">|=</span> <span class="p">(</span><span class="n">CS8</span><span class="p">);</span></ins><div class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_lflag</span> <span class="o">&amp;=</span> <span class="o">~</span><span class="p">(</span><span class="n">ECHO</span> <span class="o">|</span> <span class="n">ICANON</span> <span class="o">|</span> <span class="n">IEXTEN</span> <span class="o">|</span> <span class="n">ISIG</span><span class="p">);</span></div><div class="line"></div><div class="line">  <span class="n">tcsetattr</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="n">TCSAFLUSH</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">raw</span><span class="p">);</span></div><div class="line"><span class="p">}</span></div><div class="line"></div><div class="line folded"><span class="kt">int</span> <span class="nf">main</span><span class="p">()</span> <span class="p">{</span> &hellip; <span class="p">}</span></div></code></pre>
+<div class="diff-footer">
+  <div class="diff-tag-c1">♎&#xFE0E; compiles, but with no observable effects</div>
+</div>
+</div>
+
+
+<p><code>BRKINT</code>、<code>INPCK</code>、<code>ISTRIP</code> 和 <code>CS8</code> 都来自 <code>&lt;termios.h&gt;</code>。</p>
+
+<p>这一步可能对你没有任何可观察到的效果，因为这些标志要么已经关闭，要么实际上不适用于现代
+终端模拟器。但在某个时期，关闭它们被（某人）认为是启用&ldquo;原始模式&rdquo;的一部分，因此我们在
+我们的程序中延续（不管那是谁的）传统。</p>
+
+<p>据我所知：</p>
+
+<ul>
+<li>当 <code>BRKINT</code> 开启时，一个<a href="https://www.cmrr.umn.edu/%7Estrupp/serial.html#2_3_3">中断条件</a>
+会导致向程序发送 <code>SIGINT</code> 信号，就像按下 <code>Ctrl-C</code> 一样。</li>
+<li><code>INPCK</code> 启用奇偶校验，这似乎不适用于现代终端模拟器。</li>
+<li><code>ISTRIP</code> 会导致每个输入字节的第 8 位被剥离，意味着将其设置为 <code>0</code>。这可能已经关闭了。</li>
+<li><code>CS8</code> 不是一个标志，而是一个包含多个位的位掩码，我们使用按位或（<code>|</code>）运算符来设置它，
+这不同于我们关闭所有其他标志的方式。它将字符大小（CS）设置为每字节 8 位。在我的系统上，
+它已经这样设置了。</li>
+</ul>
+<h2 id="a-timeout-for-read"><a href="#a-timeout-for-read"><code>read()</code> 的超时</a></h2>
+
+<p>目前，<code>read()</code> 会无限期地等待键盘输入后才返回。如果我们想在等待用户输入的同时在屏幕上
+做一些动画之类的事情怎么办？我们可以设置一个超时，这样 <code>read()</code> 在一定时间内没有收到任何
+输入时就会返回。</p>
+
+<div class="diff">
+<div class="diff-header">
+  <div class="step-filename"><a href="https://github.com/snaptoken/kilo-src/blob/vmin-vtime/kilo.c">kilo.c</a></div>
+  <div class="step-number">Step 16</div>
+  <div class="step-name"><a href="https://github.com/snaptoken/kilo-src/tree/vmin-vtime">vmin-vtime</a></div>
+</div><pre class="highlight"><code><div class="line"><span class="cp">#include &lt;ctype.h&gt;</span></div><div class="line"><span class="cp">#include &lt;stdio.h&gt;</span></div><div class="line"><span class="cp">#include &lt;stdlib.h&gt;</span></div><div class="line"><span class="cp">#include &lt;termios.h&gt;</span></div><div class="line"><span class="cp">#include &lt;unistd.h&gt;</span></div><div class="line"></div><div class="line"><span class="k">struct</span> <span class="n">termios</span> <span class="n">orig_termios</span><span class="p">;</span></div><div class="line"></div><div class="line folded"><span class="kt">void</span> <span class="nf">disableRawMode</span><span class="p">()</span> <span class="p">{</span> &hellip; <span class="p">}</span></div><div class="line"></div><div class="line"><span class="kt">void</span> <span class="nf">enableRawMode</span><span class="p">()</span> <span class="p">{</span></div><div class="line">  <span class="n">tcgetattr</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">orig_termios</span><span class="p">);</span></div><div class="line">  <span class="n">atexit</span><span class="p">(</span><span class="n">disableRawMode</span><span class="p">);</span></div><div class="line"></div><div class="line">  <span class="k">struct</span> <span class="n">termios</span> <span class="n">raw</span> <span class="o">=</span> <span class="n">orig_termios</span><span class="p">;</span></div><div class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_iflag</span> <span class="o">&amp;=</span> <span class="o">~</span><span class="p">(</span><span class="n">BRKINT</span> <span class="o">|</span> <span class="n">ICRNL</span> <span class="o">|</span> <span class="n">INPCK</span> <span class="o">|</span> <span class="n">ISTRIP</span> <span class="o">|</span> <span class="n">IXON</span><span class="p">);</span></div><div class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_oflag</span> <span class="o">&amp;=</span> <span class="o">~</span><span class="p">(</span><span class="n">OPOST</span><span class="p">);</span></div><div class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_cflag</span> <span class="o">|=</span> <span class="p">(</span><span class="n">CS8</span><span class="p">);</span></div><div class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_lflag</span> <span class="o">&amp;=</span> <span class="o">~</span><span class="p">(</span><span class="n">ECHO</span> <span class="o">|</span> <span class="n">ICANON</span> <span class="o">|</span> <span class="n">IEXTEN</span> <span class="o">|</span> <span class="n">ISIG</span><span class="p">);</span></div><ins class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_cc</span><span class="p">[</span><span class="n">VMIN</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span><span class="p">;</span></ins><ins class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_cc</span><span class="p">[</span><span class="n">VTIME</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span><span class="p">;</span></ins><div class="line"></div><div class="line">  <span class="n">tcsetattr</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="n">TCSAFLUSH</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">raw</span><span class="p">);</span></div><div class="line"><span class="p">}</span></div><div class="line"></div><div class="line"><span class="kt">int</span> <span class="nf">main</span><span class="p">()</span> <span class="p">{</span></div><div class="line">  <span class="n">enableRawMode</span><span class="p">();</span></div><div class="line"></div><ins class="line">  <span class="k">while</span> <span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="p">{</span></ins><ins class="line">    <span class="kt">char</span> <span class="n">c</span> <span class="o">=</span> <span class="sc">'\0'</span><span class="p">;</span></ins><ins class="line">    <span class="n">read</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">c</span><span class="p">,</span> <span class="mi">1</span><span class="p">);</span></ins><div class="line">    <span class="k">if</span> <span class="p">(</span><span class="n">iscntrl</span><span class="p">(</span><span class="n">c</span><span class="p">))</span> <span class="p">{</span></div><div class="line">      <span class="n">printf</span><span class="p">(</span><span class="s">"%d</span><span class="se">\r\n</span><span class="s">"</span><span class="p">,</span> <span class="n">c</span><span class="p">);</span></div><div class="line">    <span class="p">}</span> <span class="k">else</span> <span class="p">{</span></div><div class="line">      <span class="n">printf</span><span class="p">(</span><span class="s">"%d ('%c')</span><span class="se">\r\n</span><span class="s">"</span><span class="p">,</span> <span class="n">c</span><span class="p">,</span> <span class="n">c</span><span class="p">);</span></div><div class="line">    <span class="p">}</span></div><ins class="line">    <span class="k">if</span> <span class="p">(</span><span class="n">c</span> <span class="o">==</span> <span class="sc">'q'</span><span class="p">)</span> <span class="k">break</span><span class="p">;</span></ins><div class="line">  <span class="p">}</span></div><div class="line"></div><div class="line">  <span class="k">return</span> <span class="mi">0</span><span class="p">;</span></div><div class="line"><span class="p">}</span></div></code></pre>
+<div class="diff-footer">
+  <div class="diff-tag-c2">♐&#xFE0E; compiles</div>
+</div>
+</div>
+
+
+<p><code>VMIN</code> 和 <code>VTIME</code> 来自 <code>&lt;termios.h&gt;</code>。它们是 <code>c_cc</code> 字段中的索引，该字段代表
+&ldquo;控制字符&rdquo;（control characters），是一个控制各种终端设置的字节数组。</p>
+
+<p><code>VMIN</code> 值设置 <code>read()</code> 返回前所需的最小输入字节数。我们将其设置为 <code>0</code>，这样 <code>read()</code>
+一有输入可以读取时就立即返回。<code>VTIME</code> 值设置 <code>read()</code> 返回前等待的最长时间。它以十分之一
+秒为单位，所以我们将其设置为 1/10 秒，即 100 毫秒。如果 <code>read()</code> 超时，它将返回 <code>0</code>，
+这是合理的，因为它通常的返回值是读取的字节数。</p>
+
+<p>当你运行程序时，你可以看到 <code>read()</code> 超时的频率。如果你不提供任何输入，<code>read()</code> 返回时
+不设置 <code>c</code> 变量，它保持其 <code>0</code> 值，所以你会看到打印出 <code>0</code>。如果你打字非常快，你可以
+看到 <code>read()</code> 在每次按键后立即返回，所以并不是说你只能每十分之一秒读取一个按键。</p>
+
+<p>如果你正在使用 <strong>Bash on Windows</strong>，你可能会看到 <code>read()</code> 仍然阻塞等待输入。它似乎
+不关心 <code>VTIME</code> 值。幸运的是，这对我们的文本编辑器不会有太大影响，因为我们基本上还是会
+阻塞等待输入。</p>
+<h2 id="error-handling"><a href="#error-handling">错误处理</a></h2>
+
+<p><code>enableRawMode()</code> 现在让我们完全进入了原始模式。是时候通过添加一些错误处理来清理代码了。</p>
+
+<p>首先，我们将添加一个 <code>die()</code> 函数，它打印错误消息并退出程序。</p>
+
+<div class="diff">
+<div class="diff-header">
+  <div class="step-filename"><a href="https://github.com/snaptoken/kilo-src/blob/die/kilo.c">kilo.c</a></div>
+  <div class="step-number">Step 17</div>
+  <div class="step-name"><a href="https://github.com/snaptoken/kilo-src/tree/die">die</a></div>
+</div><pre class="highlight"><code><div class="line"><span class="cp">#include &lt;ctype.h&gt;</span></div><div class="line"><span class="cp">#include &lt;stdio.h&gt;</span></div><div class="line"><span class="cp">#include &lt;stdlib.h&gt;</span></div><div class="line"><span class="cp">#include &lt;termios.h&gt;</span></div><div class="line"><span class="cp">#include &lt;unistd.h&gt;</span></div><div class="line"></div><div class="line"><span class="k">struct</span> <span class="n">termios</span> <span class="n">orig_termios</span><span class="p">;</span></div><div class="line"></div><ins class="line"><span class="kt">void</span> <span class="nf">die</span><span class="p">(</span><span class="k">const</span> <span class="kt">char</span> <span class="o">*</span><span class="n">s</span><span class="p">)</span> <span class="p">{</span></ins><ins class="line">  <span class="n">perror</span><span class="p">(</span><span class="n">s</span><span class="p">);</span></ins><ins class="line">  <span class="n">exit</span><span class="p">(</span><span class="mi">1</span><span class="p">);</span></ins><ins class="line"><span class="p">}</span></ins><div class="line"></div><div class="line folded"><span class="kt">void</span> <span class="nf">disableRawMode</span><span class="p">()</span> <span class="p">{</span> &hellip; <span class="p">}</span></div><div class="line"></div><div class="line folded"><span class="kt">void</span> <span class="nf">enableRawMode</span><span class="p">()</span> <span class="p">{</span> &hellip; <span class="p">}</span></div><div class="line"></div><div class="line folded"><span class="kt">int</span> <span class="nf">main</span><span class="p">()</span> <span class="p">{</span> &hellip; <span class="p">}</span></div></code></pre>
+<div class="diff-footer">
+  <div class="diff-tag-c1">♎&#xFE0E; compiles, but with no observable effects</div>
+</div>
+</div>
+
+
+<p><code>perror()</code> 来自 <code>&lt;stdio.h&gt;</code>，<code>exit()</code> 来自 <code>&lt;stdlib.h&gt;</code>。</p>
+
+<p>大多数失败的 C 库函数会设置全局 <code>errno</code> 变量来指示错误是什么。<code>perror()</code> 查看全局
+<code>errno</code> 变量并为其打印一条描述性错误消息。它还会在打印错误消息之前打印传给它的字符串，
+该字符串旨在提供有关代码中的哪个部分导致了错误的上下文。</p>
+
+<p>在打印出错误消息后，我们以退出状态 <code>1</code> 退出程序，这表示失败（任何非零值都表示失败）。</p>
+
+<p>让我们检查每个库调用是否失败，并在它们失败时调用 <code>die()</code>。</p>
+
+<div class="diff">
+<div class="diff-header">
+  <div class="step-filename"><a href="https://github.com/snaptoken/kilo-src/blob/error-handling/kilo.c">kilo.c</a></div>
+  <div class="step-number">Step 18</div>
+  <div class="step-name"><a href="https://github.com/snaptoken/kilo-src/tree/error-handling">error-handling</a></div>
+</div><pre class="highlight"><code><div class="line"><span class="cp">#include &lt;ctype.h&gt;</span></div><ins class="line"><span class="cp">#include &lt;errno.h&gt;</span></ins><div class="line"><span class="cp">#include &lt;stdio.h&gt;</span></div><div class="line"><span class="cp">#include &lt;stdlib.h&gt;</span></div><div class="line"><span class="cp">#include &lt;termios.h&gt;</span></div><div class="line"><span class="cp">#include &lt;unistd.h&gt;</span></div><div class="line"></div><div class="line"><span class="k">struct</span> <span class="n">termios</span> <span class="n">orig_termios</span><span class="p">;</span></div><div class="line"></div><div class="line folded"><span class="kt">void</span> <span class="nf">die</span><span class="p">(</span><span class="k">const</span> <span class="kt">char</span> <span class="o">*</span><span class="n">s</span><span class="p">)</span> <span class="p">{</span> &hellip; <span class="p">}</span></div><div class="line"></div><div class="line"><span class="kt">void</span> <span class="nf">disableRawMode</span><span class="p">()</span> <span class="p">{</span></div><ins class="line">  <span class="k">if</span> <span class="p">(</span><span class="n">tcsetattr</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="n">TCSAFLUSH</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">orig_termios</span><span class="p">)</span> <span class="o">==</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span></ins><ins class="line">    <span class="n">die</span><span class="p">(</span><span class="s">"tcsetattr"</span><span class="p">);</span></ins><div class="line"><span class="p">}</span></div><div class="line"></div><div class="line"><span class="kt">void</span> <span class="nf">enableRawMode</span><span class="p">()</span> <span class="p">{</span></div><ins class="line">  <span class="k">if</span> <span class="p">(</span><span class="n">tcgetattr</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">orig_termios</span><span class="p">)</span> <span class="o">==</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span> <span class="n">die</span><span class="p">(</span><span class="s">"tcgetattr"</span><span class="p">);</span></ins><div class="line">  <span class="n">atexit</span><span class="p">(</span><span class="n">disableRawMode</span><span class="p">);</span></div><div class="line"></div><div class="line">  <span class="k">struct</span> <span class="n">termios</span> <span class="n">raw</span> <span class="o">=</span> <span class="n">orig_termios</span><span class="p">;</span></div><div class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_iflag</span> <span class="o">&amp;=</span> <span class="o">~</span><span class="p">(</span><span class="n">BRKINT</span> <span class="o">|</span> <span class="n">ICRNL</span> <span class="o">|</span> <span class="n">INPCK</span> <span class="o">|</span> <span class="n">ISTRIP</span> <span class="o">|</span> <span class="n">IXON</span><span class="p">);</span></div><div class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_oflag</span> <span class="o">&amp;=</span> <span class="o">~</span><span class="p">(</span><span class="n">OPOST</span><span class="p">);</span></div><div class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_cflag</span> <span class="o">|=</span> <span class="p">(</span><span class="n">CS8</span><span class="p">);</span></div><div class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_lflag</span> <span class="o">&amp;=</span> <span class="o">~</span><span class="p">(</span><span class="n">ECHO</span> <span class="o">|</span> <span class="n">ICANON</span> <span class="o">|</span> <span class="n">IEXTEN</span> <span class="o">|</span> <span class="n">ISIG</span><span class="p">);</span></div><div class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_cc</span><span class="p">[</span><span class="n">VMIN</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span><span class="p">;</span></div><div class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_cc</span><span class="p">[</span><span class="n">VTIME</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span><span class="p">;</span></div><div class="line"></div><ins class="line">  <span class="k">if</span> <span class="p">(</span><span class="n">tcsetattr</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="n">TCSAFLUSH</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">raw</span><span class="p">)</span> <span class="o">==</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span> <span class="n">die</span><span class="p">(</span><span class="s">"tcsetattr"</span><span class="p">);</span></ins><div class="line"><span class="p">}</span></div><div class="line"></div><div class="line"><span class="kt">int</span> <span class="nf">main</span><span class="p">()</span> <span class="p">{</span></div><div class="line">  <span class="n">enableRawMode</span><span class="p">();</span></div><div class="line"></div><div class="line">  <span class="k">while</span> <span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="p">{</span></div><div class="line">    <span class="kt">char</span> <span class="n">c</span> <span class="o">=</span> <span class="sc">'\0'</span><span class="p">;</span></div><ins class="line">    <span class="k">if</span> <span class="p">(</span><span class="n">read</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">c</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="o">==</span> <span class="o">-</span><span class="mi">1</span> <span class="o">&amp;&amp;</span> <span class="n">errno</span> <span class="o">!=</span> <span class="n">EAGAIN</span><span class="p">)</span> <span class="n">die</span><span class="p">(</span><span class="s">"read"</span><span class="p">);</span></ins><div class="line">    <span class="k">if</span> <span class="p">(</span><span class="n">iscntrl</span><span class="p">(</span><span class="n">c</span><span class="p">))</span> <span class="p">{</span></div><div class="line">      <span class="n">printf</span><span class="p">(</span><span class="s">"%d</span><span class="se">\r\n</span><span class="s">"</span><span class="p">,</span> <span class="n">c</span><span class="p">);</span></div><div class="line">    <span class="p">}</span> <span class="k">else</span> <span class="p">{</span></div><div class="line">      <span class="n">printf</span><span class="p">(</span><span class="s">"%d ('%c')</span><span class="se">\r\n</span><span class="s">"</span><span class="p">,</span> <span class="n">c</span><span class="p">,</span> <span class="n">c</span><span class="p">);</span></div><div class="line">    <span class="p">}</span></div><div class="line">    <span class="k">if</span> <span class="p">(</span><span class="n">c</span> <span class="o">==</span> <span class="sc">'q'</span><span class="p">)</span> <span class="k">break</span><span class="p">;</span></div><div class="line">  <span class="p">}</span></div><div class="line"></div><div class="line">  <span class="k">return</span> <span class="mi">0</span><span class="p">;</span></div><div class="line"><span class="p">}</span></div></code></pre>
+<div class="diff-footer">
+  <div class="diff-tag-c2">♐&#xFE0E; compiles</div>
+</div>
+</div>
+
+
+<p><code>errno</code> 和 <code>EAGAIN</code> 来自 <code>&lt;errno.h&gt;</code>。</p>
+
+<p><code>tcsetattr()</code>、<code>tcgetattr()</code> 和 <code>read()</code> 在失败时都返回 <code>-1</code>，并设置 <code>errno</code> 值来指示
+错误。</p>
+
+<p>在 Cygwin 中，当 <code>read()</code> 超时时，它返回 <code>-1</code> 且 <code>errno</code> 为 <code>EAGAIN</code>，而不是像它应该
+的那样直接返回 <code>0</code>。为了使其在 Cygwin 中正常工作，我们不会将 <code>EAGAIN</code> 视为错误。</p>
+
+<p>让 <code>tcgetattr()</code> 失败的一个简单方法是给你的程序一个文本文件或管道作为标准输入，而不是
+你的终端。要给它一个文件作为标准输入，运行 <code>./kilo &lt;kilo.c</code>。要给它一个管道，运行
+<code>echo test | ./kilo</code>。两者都会导致来自 <code>tcgetattr()</code> 的相同错误，类似于
+<code>Inappropriate ioctl for device</code>。</p>
+<h2 id="sections"><a href="#sections">代码分区</a></h2>
+
+<p>这差不多就结束了关于进入原始模式的本章内容。我们现在要做的最后一件事是将代码分成几个
+区域。这将使后续的差异更短，因为在差异中没有更改的每个区域都将被折叠成一行。</p>
+
+<div class="diff">
+<div class="diff-header">
+  <div class="step-filename"><a href="https://github.com/snaptoken/kilo-src/blob/sections/kilo.c">kilo.c</a></div>
+  <div class="step-number">Step 19</div>
+  <div class="step-name"><a href="https://github.com/snaptoken/kilo-src/tree/sections">sections</a></div>
+</div><pre class="highlight"><code><ins class="line"><span class="cm">/*** includes ***/</span></ins><div class="line"></div><div class="line"><span class="cp">#include &lt;ctype.h&gt;</span></div><div class="line"><span class="cp">#include &lt;errno.h&gt;</span></div><div class="line"><span class="cp">#include &lt;stdio.h&gt;</span></div><div class="line"><span class="cp">#include &lt;stdlib.h&gt;</span></div><div class="line"><span class="cp">#include &lt;termios.h&gt;</span></div><div class="line"><span class="cp">#include &lt;unistd.h&gt;</span></div><div class="line"></div><ins class="line"><span class="cm">/*** data ***/</span></ins><div class="line"></div><div class="line"><span class="k">struct</span> <span class="n">termios</span> <span class="n">orig_termios</span><span class="p">;</span></div><div class="line"></div><ins class="line"><span class="cm">/*** terminal ***/</span></ins><div class="line"></div><div class="line folded"><span class="kt">void</span> <span class="nf">die</span><span class="p">(</span><span class="k">const</span> <span class="kt">char</span> <span class="o">*</span><span class="n">s</span><span class="p">)</span> <span class="p">{</span> &hellip; <span class="p">}</span></div><div class="line"></div><div class="line folded"><span class="kt">void</span> <span class="nf">disableRawMode</span><span class="p">()</span> <span class="p">{</span> &hellip; <span class="p">}</span></div><div class="line"></div><div class="line folded"><span class="kt">void</span> <span class="nf">enableRawMode</span><span class="p">()</span> <span class="p">{</span> &hellip; <span class="p">}</span></div><div class="line"></div><ins class="line"><span class="cm">/*** init ***/</span></ins><div class="line"></div><div class="line folded"><span class="kt">int</span> <span class="nf">main</span><span class="p">()</span> <span class="p">{</span> &hellip; <span class="p">}</span></div></code></pre>
+<div class="diff-footer">
+  <div class="diff-tag-c1">♎&#xFE0E; compiles, but with no observable effects</div>
+</div>
+</div>
+
+
+<p>在<a href="03.rawInputAndOutput.html">下一章</a>中，我们将进行更多底层终端输入/输出处理，
+并使用它来绘制屏幕并允许用户移动光标。</p>
+
+    </div>
+    <div id="version">
+      <a href="https://github.com/snaptoken/kilo-tutorial/tree/v1.0.0beta11">1.0.0beta11</a>
+      (<a href="https://github.com/snaptoken/kilo-tutorial/blob/master/CHANGELOG.md">更新日志</a>)
+    </div>
+    <footer class="bar">
+      <nav>
+        <a href="#">返回顶部</a>
+      </nav>
+    </footer>
+  </body>
+</html>

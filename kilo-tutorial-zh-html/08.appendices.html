@@ -1,0 +1,128 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <title>8. 附录 | 构建你自己的文本编辑器</title>
+    <link href="style.css" rel="stylesheet">
+  </head>
+  <body>
+    <header class="bar">
+      <nav>
+        <a href='07.syntaxHighlighting.html'>&larr; prev</a>
+        <a href="index.html">contents</a>
+        <a href='#'></a>
+      </nav>
+    </header>
+    <div id="container">
+      <h1 id="appendices">附录</h1>
+<h2 id="how-the-diffs-work"><a href="#how-the-diffs-work">diff 文件如何工作</a></h2>
+
+<p>本教程的每一步都以 diff 的形式呈现。diff 展示了你需要对前一步代码所做的修改，以得到当前步骤的代码。以下是一个示例 diff，来自第 7 步：</p>
+
+<div class="diff">
+<div class="diff-header">
+  <div class="step-filename"><a href="https://github.com/snaptoken/kilo-src/blob/icanon/kilo.c">kilo.c</a></div>
+  <div class="step-number">Step 7</div>
+  <div class="step-name"><a href="https://github.com/snaptoken/kilo-src/tree/icanon">icanon</a></div>
+</div><pre class="highlight"><code><div class="line"><span class="cp">#include &lt;stdlib.h&gt;</span></div><div class="line"><span class="cp">#include &lt;termios.h&gt;</span></div><div class="line"><span class="cp">#include &lt;unistd.h&gt;</span></div><div class="line"></div><div class="line"><span class="k">struct</span> <span class="n">termios</span> <span class="n">orig_termios</span><span class="p">;</span></div><div class="line"></div><div class="line folded"><span class="kt">void</span> <span class="nf">disableRawMode</span><span class="p">()</span> <span class="p">{</span> &hellip; <span class="p">}</span></div><div class="line"></div><div class="line"><span class="kt">void</span> <span class="nf">enableRawMode</span><span class="p">()</span> <span class="p">{</span></div><div class="line">  <span class="n">tcgetattr</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">orig_termios</span><span class="p">);</span></div><div class="line">  <span class="n">atexit</span><span class="p">(</span><span class="n">disableRawMode</span><span class="p">);</span></div><div class="line"></div><div class="line">  <span class="k">struct</span> <span class="n">termios</span> <span class="n">raw</span> <span class="o">=</span> <span class="n">orig_termios</span><span class="p">;</span></div><ins class="line">  <span class="n">raw</span><span class="p">.</span><span class="n">c_lflag</span> <span class="o">&amp;=</span> <span class="o">~</span><span class="p">(</span><span class="n">ECHO</span> <span class="o">|</span> <span class="n">ICANON</span><span class="p">);</span></ins><div class="line"></div><div class="line">  <span class="n">tcsetattr</span><span class="p">(</span><span class="n">STDIN_FILENO</span><span class="p">,</span> <span class="n">TCSAFLUSH</span><span class="p">,</span> <span class="o">&amp;</span><span class="n">raw</span><span class="p">);</span></div><div class="line"><span class="p">}</span></div><div class="line"></div><div class="line folded"><span class="kt">int</span> <span class="nf">main</span><span class="p">()</span> <span class="p">{</span> &hellip; <span class="p">}</span></div></code></pre>
+<div class="diff-footer">
+  <div class="diff-tag-c2">&#x2650;&#xFE0E; compiles</div>
+</div>
+</div>
+
+
+<p>每个 diff 都以一个标题开头，其中包含需要编辑的文件名（&ldquo;kilo.c&rdquo;）、步骤编号（&ldquo;Step 7&rdquo;）和步骤名称（&ldquo;icanon&rdquo;）。你可以点击文件名在 GitHub 上查看当前步骤文件的完整源代码。你也可以点击最右侧的步骤名称在 GitHub 上浏览当前步骤的所有文件（这对本教程来说用处不大，因为我们只处理一个源文件）。</p>
+
+<p>在标题之后，显示的是文件的内容。需要添加或修改的行会高亮显示，并用箭头标记。不包含任何修改的函数会被折叠成一行，其内容被隐藏。</p>
+
+<p>需要删除的行会有红色背景、<s>删除线</s>样式，并用 &#x2715; 标记。当被删除的行与添加或修改的行相邻时，不会显示出来，所以你很少会看到它们。</p>
+
+<p>每个 diff 的底部显示该步骤的编译状态。如果是绿色的并显示 &ldquo;compiles&rdquo;，那么你可以预期在完成该步骤后代码能够编译，并且运行程序时可以看到相应的变化。如果该步骤没有可观察到的变化，编译状态会是蓝色的并显示 &ldquo;compiles, but with no observable effects&rdquo;。在极少数情况下，如果该步骤无法编译，则会显示为红色并标注 &ldquo;doesn&rsquo;t compile&rdquo;。</p>
+<h2 id="what-to-do-if-you-are-stuck"><a href="#what-to-do-if-you-are-stuck">遇到困难怎么办</a></h2>
+
+<p>本教程中的一些代码非常难以准确输入，特别是如果你不熟悉 C 语言的话。当你对某一行进行修改时，很容易出错&mdash;&mdash;你以为已经改完了那一行，却漏掉了同一行中另一处的小改动。重要的是要慢慢来，<em>逐字符</em>地对比 diff 中修改的部分与你的代码，确保它们完全一致。</p>
+
+<p>如果你怀疑自己犯了错误，但不知道错误在哪里或可能从哪一步开始出错，你应该让计算机对你的 <code>kilo.c</code> 版本与教程中对应步骤的 <code>kilo.c</code> 版本进行 diff 比较。<a href="https://github.com/snaptoken/kilo-src">kilo-src</a> 仓库包含了教程中每一步的 <code>kilo.c</code> 源代码。</p>
+
+<p>你需要 <code>git</code> 来完成这个操作。安装 <code>git</code> 的方法（假设你已完成<a href="01.setup.html">第 1 章</a>）：在 <strong>Ubuntu/Bash on Windows</strong> 上，运行 <code>sudo apt-get install git</code>；在 <strong>Cygwin</strong> 上，重新运行安装程序并选择 <code>git</code> 软件包进行安装；在 <strong>macOS</strong> 上，安装命令行工具时应该已经安装了 <code>git</code>。</p>
+
+<p>安装好 <code>git</code> 之后，运行 <code>git clone https://github.com/snaptoken/kilo-src</code> 来克隆 <a href="https://github.com/snaptoken/kilo-src">kilo-src</a> 仓库。使用 <code>cd kilo-src</code> 进入仓库目录。该仓库为每一步都有一个<a href="https://git-scm.com/book/en/v2/Git-Basics-Tagging">标签（tag）</a>，将步骤名称指向仓库中该步骤的提交。因此，要获取名为 <code>icanon</code> 的步骤的源代码，运行 <code>git checkout icanon</code>。<code>kilo.c</code> 文件现在将包含该步骤的代码。你可以通过运行类似 <code>git diff --no-index -b ../path/to/your/kilo.c kilo.c</code> 的命令来比较你的 <code>kilo.c</code> 与这个 <code>kilo.c</code>。这会显示你需要对你的 <code>kilo.c</code> 做出哪些修改才能使其与仓库中的版本一致。<code>-b</code> 选项会忽略空白字符，所以即使你使用与教程不同的缩进风格也没有关系。</p>
+<h2 id="where-to-get-help"><a href="#where-to-get-help">在哪里获取帮助</a></h2>
+
+<p>如果你遇到困难，欢迎在教程的 <a href="https://github.com/snaptoken/kilo-tutorial">GitHub 仓库</a>上创建一个 <a href="https://github.com/snaptoken/kilo-tutorial/issues">issue</a> 来提问。</p>
+
+<p>如果你不想使用 GitHub，也可以直接<a href="mailto:paige.ruten@gmail.com">给我发邮件</a>。</p>
+<h2 id="ideas-for-features-to-add-on-your-own"><a href="#ideas-for-features-to-add-on-your-own">自行添加功能的思路</a></h2>
+
+<p>如果你想自行扩展 <code>kilo</code>，我建议你尝试真正<em>使用</em> <code>kilo</code> 作为你的文本编辑器一段时间。你很快就会痛苦地意识到各种你习惯的文本编辑器功能在 <code>kilo</code> 中都缺失了。这些就是你应该尝试添加的功能。而且你应该在编写 <code>kilo.c</code> 时使用 <code>kilo</code>。</p>
+
+<p>如果你还在寻找思路，这里有一个小列表，大致按难度递增排列。</p>
+
+<ul>
+<li><strong>更多文件类型</strong>：为你喜欢的一些语言向 <code>HLDB</code> 数组中添加语法高亮规则。</li>
+<li><strong>行号</strong>：在文件每一行的左侧显示行号。</li>
+<li><strong>软缩进</strong>：如果你喜欢使用空格而不是制表符，让 <kbd>Tab</kbd> 键插入空格而不是 <code>\t</code>。你可能还希望 <kbd>Backspace</kbd> 键能删除相当于一个 <kbd>Tab</kbd> 键宽度的空格。</li>
+<li><strong>自动缩进</strong>：当开始新的一行时，将其缩进到与上一行相同的级别。</li>
+<li><strong>强制换行</strong>：当用户即将输入超出屏幕边缘时，在文本中插入换行符。尽量避免在单词中间插入换行符。</li>
+<li><strong>软换行</strong>：当一行超过屏幕宽度时，在屏幕上使用多行来显示，而不是水平滚动。</li>
+<li><strong>使用 ncurses</strong>：<a href="https://en.wikipedia.org/wiki/Ncurses">ncurses</a> 库帮你处理了很多底层的终端交互，并使你的程序更具可移植性。</li>
+<li><strong>复制和粘贴</strong>：给用户一种选择文本的方式，然后在按下 <kbd>Ctrl-C</kbd> 时复制选中的文本，并在按下 <kbd>Ctrl-V</kbd> 时粘贴复制的文本。</li>
+<li><strong>配置文件</strong>：让 <code>kilo</code> 读取一个配置文件（可能命名为 <code>.kilorc</code>）来设置当前是常量的选项，如 <code>KILO_TAB_STOP</code> 和 <code>KILO_QUIT_TIMES</code>。尝试让更多的东西可配置。</li>
+<li><strong>模态编辑</strong>：如果你喜欢 <a href="http://www.vim.org/">vim</a>，让 <code>kilo</code> 更像 vim 那样工作——让用户按 <kbd>i</kbd> 进入&ldquo;插入模式&rdquo;，然后按 <kbd>Escape</kbd> 回到&ldquo;普通模式&rdquo;。然后开始添加你所有喜欢的 vim 命令，从基本的移动命令开始（<kbd>h</kbd><kbd>j</kbd><kbd>k</kbd><kbd>l</kbd>）。</li>
+<li><strong>多缓冲区</strong>：允许同时打开多个文件，并提供某种方式来切换它们。</li>
+</ul>
+<h2 id="more-tutorials-like-this"><a href="#more-tutorials-like-this">更多类似的教程</a></h2>
+
+<p>我计划制作更多像这样的教程。它们都将在 <a href="http://viewsourcecode.org/snaptoken">viewsourcecode.org/snaptoken</a> 上提供。那里有一个链接可以让你注册，以便在新教程发布时收到邮件通知。还有一个来自网络上其他人的类似教程列表。</p>
+
+<p>接下来的教程会与此稍有不同。例如，一个可能是用 700 行 shell 脚本实现的<a href="https://passwordstore.org">密码管理器</a>，另一个可能是用一大块混淆 Ruby 代码实现的<a href="https://github.com/camping/camping">web 微框架</a>。</p>
+
+<p>这些教程的共同点是逐步构建的方式来阅读和理解真实开源软件项目的代码。如果有一种类似乐高的玩具，是用<em>程序</em>而不是物理结构来搭建东西，我认为&ldquo;snaptoken&rdquo;会是一个很棒的名字。这就是我试图通过这些教程创造的体验。</p>
+<h2 id="how-to-contribute"><a href="#how-to-contribute">如何贡献</a></h2>
+
+<p>欢迎贡献，无论是文本、代码还是 HTML/CSS 的修改。</p>
+
+<p>文本位于 <a href="https://github.com/snaptoken/kilo-tutorial">kilo-tutorial</a> 仓库的 <code>doc/</code> 目录中。每一章都是一个 markdown（<code>.md</code>）文件。</p>
+
+<p>HTML/CSS 位于 <code>doc/html_in/</code> 目录中。</p>
+
+<p>代码位于 <code>steps.diff</code> 中，该文件不适合人工编辑。它由一个名为 <a href="https://github.com/snaptoken/leg">leg</a> 的程序生成。</p>
+
+<p>如果你对文本进行了较大的修改，你可能需要生成最终的静态 HTML 文件来预览你的更改。以下是使用 <code>leg</code> 程序生成 HTML 输出的方法：</p>
+
+<ol>
+<li>你需要安装 <a href="https://www.ruby-lang.org/en/documentation/installation/">Ruby</a>。</li>
+<li>运行 <code>gem install snaptoken</code> 安装 <code>leg</code> 二进制文件（可能需要 <code>sudo</code>）。</li>
+<li>在 <code>kilo-tutorial</code> 仓库中，运行 <code>leg doc</code> 在 <code>doc/html_out/</code> 和 <code>doc/html_offline/</code> 中生成静态 HTML 文件。</li>
+<li>运行 <code>leg doc</code> 时，每一步的 diff 会被缓存在一个隐藏的点文件中，因此只要你只修改 <code>doc/</code> 文件夹中的文件，就可以运行 <code>leg doc -c</code> 来使用缓存的 diff，从而大大加快重新生成 HTML 输出的速度。</li>
+</ol>
+
+<p>如果你只需要对文本进行小的修正，没有必要经历所有这些步骤。只需在章节的 markdown 文件中进行修改并<a href="https://github.com/snaptoken/kilo-tutorial/pulls">提交 pull request</a> 即可。</p>
+<h2 id="credits"><a href="#credits">致谢</a></h2>
+
+<p><a href="http://invece.org/">antirez</a> 是 <a href="https://github.com/antirez/kilo">kilo</a> 的作者。他写了一篇关于它的<a href="http://antirez.com/news/108">博客文章</a>，其中解释了他如何重用自己另外两个项目的代码，在几个已经很忙碌的周末中只花了几个小时就快速拼凑出了 <code>kilo</code>。这不是你在编程教程中通常看到的那种整洁代码，但我喜欢这样。我最初打算将这个教程作为他代码的一种实验性文档形式，直到我开始对各处的代码进行修改，以提供更好的阅读体验。</p>
+
+<p>我使用了许多提交到 <code>kilo</code> GitHub 页面的<a href="https://github.com/antirez/kilo/pulls">补丁</a>来修复 <code>kilo</code> 中的各种 bug。<a href="https://github.com/dvwallin/openemacs">openemacs</a> 项目（<code>kilo</code> 的一个分支）也作为参考很有帮助。</p>
+
+<p>我使用 <a href="https://github.com/vmg/redcarpet">redcarpet</a> 将本教程的 Markdown 源文件渲染为 HTML，并使用 <a href="https://github.com/jneen/rouge">rouge</a> 进行语法高亮。</p>
+
+<p>如果你想了解更多关于我的信息，请访问 <a href="http://viewsourcecode.org">viewsourcecode.org</a>。</p>
+<h2 id="license"><a href="#license">许可证</a></h2>
+
+<p><code>kilo</code> 源代码使用 <a href="https://github.com/snaptoken/kilo-tutorial/blob/master/steps.diff.LICENSE">BSD 2-Clause</a> 许可证发布。</p>
+
+<p>本教程的其余部分使用 <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> 许可证授权。</p>
+
+    </div>
+    <div id="version">
+      <a href="https://github.com/snaptoken/kilo-tutorial/tree/v1.0.0beta11">1.0.0beta11</a>
+      (<a href="https://github.com/snaptoken/kilo-tutorial/blob/master/CHANGELOG.md">changelog</a>)
+    </div>
+    <footer class="bar">
+      <nav>
+        <a href="#">回到顶部</a>
+      </nav>
+    </footer>
+  </body>
+</html>

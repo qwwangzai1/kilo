@@ -1,0 +1,161 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <title>1. 环境搭建 | 构建你自己的文本编辑器</title>
+    <link href="style.css" rel="stylesheet">
+  </head>
+  <body>
+    <header class="bar">
+      <nav>
+        <a href='#'></a>
+        <a href="index.html">目录</a>
+        <a href='02.enteringRawMode.html'>下一页 &rarr;</a>
+      </nav>
+    </header>
+    <div id="container">
+      <h1 id="setup">环境搭建</h1>
+
+<p><img src="i/lego-step-one.png" alt="Step 1 of a Lego instruction booklet: a single Lego piece"></p>
+
+<p>啊，第一步。你难道不爱在一张白纸上重新开始的感觉吗？然后挑选那块独一无二的积木，
+你将在其上建立起你整个宏伟的宫殿？</p>
+
+<p>不幸的是，当你在构建一个<em>计算机程序</em>时，第一步可能会变得&hellip;复杂。而且令人沮丧。
+你必须确保你的环境已为你所使用的编程语言配置好，你还得弄清楚如何在该环境中编译和
+运行你的程序。</p>
+
+<p>幸运的是，我们要构建的程序不依赖任何外部库，所以你只需要一个 C 编译器和它附带的标准库。
+（我们还将使用 <code>make</code> 程序。）要检查你是否安装了 C 编译器，请在命令行中尝试运行
+<code>cc --version</code>（<code>cc</code> 代表 &ldquo;C 编译器&rdquo;）。要检查你是否安装了 <code>make</code>，请尝试运行
+<code>make -v</code>。</p>
+<h2 id="how-to-install-a-c-compiler"><a href="#how-to-install-a-c-compiler">如何安装 C 编译器&hellip;</a></h2>
+<h3 id="in-windows"><a href="#in-windows">&hellip;在 Windows 中</a></h3>
+
+<p>你需要<strong>在 Windows 中安装某种 Linux 环境</strong>。这是因为我们的文本编辑器使用
+<code>&lt;termios.h&gt;</code> 头文件与终端进行底层交互，而该头文件在 Windows 上不可用。我建议使用
+<a href="https://msdn.microsoft.com/en-us/commandline/wsl/about">Bash on Windows</a> 或
+<a href="https://www.cygwin.com/">Cygwin</a>。</p>
+
+<p><strong>Bash on Windows</strong>：仅适用于 64 位 Windows 10。请参阅
+<a href="https://msdn.microsoft.com/en-us/commandline/wsl/install_guide">安装指南</a>。
+安装后，在命令行中运行 <code>bash</code> 即可进入 Linux 环境。在 <code>bash</code> 中，运行
+<code>sudo apt-get install gcc make</code> 来安装 GNU 编译器套件和 <code>make</code> 程序。如果 <code>sudo</code>
+执行任何操作都需要很长时间，你可能需要<a href="https://superuser.com/questions/1108197">修复你的 /etc/hosts 文件</a>。</p>
+
+<p><strong>Cygwin</strong>：从 <a href="https://cygwin.com/install.html">cygwin.com/install.html</a>
+下载安装程序。当安装程序要求你选择要安装的软件包时，请在 <code>devel</code> 类别中找到并选择
+<code>gcc-core</code> 和 <code>make</code> 软件包。要使用 Cygwin，你必须运行 Cygwin 终端程序。与
+Bash on Windows 不同，在 Cygwin 中你的主目录与 Windows 主目录是分开的。如果你将
+Cygwin 安装在 <code>C:\cygwin64</code>，那么你的主目录位于
+<code>C:\cygwin64\home\yourname</code>。所以如果你想在 Cygwin 之外使用文本编辑器编写代码，
+你应该保存到那个位置。</p>
+<h3 id="in-macos"><a href="#in-macos">&hellip;在 macOS 中</a></h3>
+
+<p>当你尝试运行 <code>cc</code> 命令时，应该会弹出一个窗口询问你是否要安装命令行开发者工具。
+你也可以运行 <code>xcode-select --install</code> 来让这个窗口弹出。然后只需点击
+&ldquo;安装&rdquo;，它就会安装 C 编译器和 <code>make</code>，以及其他工具。</p>
+<h3 id="in-linux"><a href="#in-linux">&hellip;在 Linux 中</a></h3>
+
+<p>在 Ubuntu 中，使用 <code>sudo apt-get install gcc make</code>。其他发行版也应该有相应的
+<code>gcc</code> 和 <code>make</code> 软件包可供安装。</p>
+<h2 id="the-main-function"><a href="#the-main-function"><code>main()</code> 函数</a></h2>
+
+<p>创建一个名为 <code>kilo.c</code> 的新文件，并给它一个 <code>main()</code> 函数。（<code>kilo</code> 是我们正在构建的
+文本编辑器的名字。）</p>
+
+<div class="diff">
+<div class="diff-header">
+  <div class="step-filename"><a href="https://github.com/snaptoken/kilo-src/blob/main/kilo.c">kilo.c</a></div>
+  <div class="step-number">Step 1</div>
+  <div class="step-name"><a href="https://github.com/snaptoken/kilo-src/tree/main">main</a></div>
+</div><pre class="highlight"><code><div class="line"><span class="kt">int</span> <span class="nf">main</span><span class="p">()</span> <span class="p">{</span></div><div class="line">  <span class="k">return</span> <span class="mi">0</span><span class="p">;</span></div><div class="line"><span class="p">}</span></div></code></pre>
+<div class="diff-footer">
+  <div class="diff-tag-c2">♐&#xFE0E; compiles</div>
+</div>
+</div>
+
+
+<p>在 C 语言中，你必须将所有可执行代码放在函数内部。<code>main()</code> 函数在 C 语言中是特殊的。
+它是你运行程序时的默认起始点。当你从 <code>main()</code> 函数 <code>return</code> 时，程序退出并将返回的
+整数值传回操作系统。返回值为 <code>0</code> 表示成功。</p>
+
+<p>C 是一种编译型语言。这意味着我们需要通过 C 编译器运行我们的程序，将其转换为可执行文件。
+然后我们就像运行命令行中的任何其他程序一样运行该可执行文件。</p>
+
+<p>要编译 <code>kilo.c</code>，在你的 shell 中运行 <code>cc kilo.c -o kilo</code>。如果没有错误发生，这将生成
+一个名为 <code>kilo</code> 的可执行文件。<code>-o</code> 代表 &ldquo;输出&rdquo;，指定输出的可执行文件应命名为 <code>kilo</code>。</p>
+
+<p>要运行 <code>kilo</code>，在你的 shell 中输入 <code>./kilo</code> 并按 <kbd>Enter</kbd>。程序不会打印任何输出，
+但你可以通过运行 <code>echo $?</code> 来检查其退出状态（即 <code>main()</code> 返回的值），这应该会打印 <code>0</code>。</p>
+<h2 id="compiling-with-make"><a href="#compiling-with-make">使用 <code>make</code> 编译</a></h2>
+
+<p>每次想要重新编译时都输入 <code>cc kilo.c -o kilo</code> 很累人。<code>make</code> 程序允许你只需运行
+<code>make</code>，它就会帮你编译程序。你只需要提供一个 <code>Makefile</code> 来告诉它如何编译你的程序。</p>
+
+<p>创建一个字面名为 <code>Makefile</code> 的新文件，内容如下。</p>
+
+<div class="diff">
+<div class="diff-header">
+  <div class="step-filename"><a href="https://github.com/snaptoken/kilo-src/blob/make/Makefile">Makefile</a></div>
+  <div class="step-number">Step 2</div>
+  <div class="step-name"><a href="https://github.com/snaptoken/kilo-src/tree/make">make</a></div>
+</div><pre class="highlight"><code><div class="line"><span class="nl">kilo</span><span class="o">:</span> <span class="nf">kilo.c</span></div><div class="line">	<span class="nv">$(CC)</span> kilo.c -o kilo -Wall -Wextra -pedantic -std<span class="o">=</span>c99</div></code></pre>
+<div class="diff-footer">
+  <div class="diff-tag-c2">♐&#xFE0E; compiles</div>
+</div>
+</div>
+
+
+<p>第一行表示 <code>kilo</code> 是我们想要构建的目标，而 <code>kilo.c</code> 是构建它所需的文件。第二行指定了
+实际从 <code>kilo.c</code> 构建 <code>kilo</code> 所需运行的命令。请确保第二行使用真正的制表符（tab）缩进，
+而不是空格。你可以随意缩进 C 文件，但 <code>Makefile</code> 必须使用制表符。</p>
+
+<p>我们在编译命令中添加了一些选项：</p>
+
+<ul>
+<li><code>$(CC)</code> 是一个变量，<code>make</code> 默认将其展开为 <code>cc</code>。</li>
+<li><code>-Wall</code> 代表 &ldquo;<strong>所有</strong> <strong>警告</strong>&rdquo;（<strong>All</strong> <strong>W</strong>arnings），它让编译器在看到代码中可能
+在技术上没有问题、但被认为是不良或可疑的 C 语言用法时发出警告，例如在使用变量之前
+未初始化它们。</li>
+<li><code>-Wextra</code> 和 <code>-pedantic</code> 开启更多警告。在本教程的每一步中，如果你的程序能编译通过，
+除了某些情况下的&ldquo;未使用变量&rdquo;警告外，不应该产生任何其他警告。如果你收到其他警告，
+请检查你的代码是否与该步骤中的代码完全一致。</li>
+<li><code>-std=c99</code> 指定了我们使用的 C 语言<strong>标准</strong>的确切版本，即
+<a href="https://en.wikipedia.org/wiki/C99">C99</a>。C99 允许我们在函数内部的任何位置声明变量，
+而 <a href="https://en.wikipedia.org/wiki/ANSI_C">ANSI C</a> 要求所有变量都在函数或代码块的
+顶部声明。</li>
+</ul>
+
+<p>现在我们有了 <code>Makefile</code>，尝试运行 <code>make</code> 来编译程序。</p>
+
+<p>它可能输出 <code>make: `kilo' is up to date.</code>。它可以通过查看每个文件的最后修改时间戳来判断
+当前版本的 <code>kilo.c</code> 已经被编译过了。如果 <code>kilo</code> 的最后修改时间晚于 <code>kilo.c</code> 的最后修改时间，
+那么 <code>make</code> 会假定 <code>kilo.c</code> 已经编译过了，因此不会费心运行编译命令。如果 <code>kilo.c</code> 的最后
+修改时间晚于 <code>kilo</code>，那么 <code>make</code> 会重新编译 <code>kilo.c</code>。这对于有许多不同组件需要编译的
+大型项目更有用，因为当你只更改一个组件的源代码时，大多数组件不需要反复重新编译。</p>
+
+<p>尝试将 <code>kilo.c</code> 中的返回值改为 <code>0</code> 以外的数字。然后运行 <code>make</code>，你应该会看到它进行编译。
+运行 <code>./kilo</code>，并尝试 <code>echo $?</code> 查看是否得到了你更改的数字。然后将其改回 <code>0</code>，重新编译，
+确保它又返回 <code>0</code>。</p>
+
+<p>在本教程的每一步之后，你都需要重新编译 <code>kilo.c</code>，查看它是否发现了代码中的任何错误，
+然后运行 <code>./kilo</code>。很容易忘记重新编译，直接运行 <code>./kilo</code>，然后奇怪为什么你对 <code>kilo.c</code>
+的更改似乎没有任何效果。你必须重新编译，<code>kilo.c</code> 中的更改才能反映到 <code>kilo</code> 中。</p>
+
+<p>在<a href="02.enteringRawMode.html">下一章</a>中，我们将致力于让终端进入<em>原始模式</em>，并从用户
+读取单个按键。</p>
+
+    </div>
+    <div id="version">
+      <a href="https://github.com/snaptoken/kilo-tutorial/tree/v1.0.0beta11">1.0.0beta11</a>
+      (<a href="https://github.com/snaptoken/kilo-tutorial/blob/master/CHANGELOG.md">更新日志</a>)
+    </div>
+    <footer class="bar">
+      <nav>
+        <a href="#">返回顶部</a>
+      </nav>
+    </footer>
+  </body>
+</html>
