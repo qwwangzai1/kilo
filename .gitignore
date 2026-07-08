@@ -10,4 +10,3 @@ work/
 outputs/
 __pycache__/
 *.pyc
-src/settings.py
